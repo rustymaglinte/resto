@@ -16,10 +16,9 @@
     linear-gradient(160deg, #3a5a0b, var(--forest));
 }
 .phName {
-  font-family: var(--font-script);
+  composes: script from '../styles/type.module.css';
   font-size: 2rem;
   line-height: 1.1;
-  color: var(--white);
 }
 .phNote {
   font-size: 0.8rem;

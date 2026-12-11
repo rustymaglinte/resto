@@ -1,0 +1,24 @@
+/* Shared text styles. Component stylesheets pull these in with `composes:` and add their own size. */
+
+/* Lato italic headings: Our Story, Our Menu, dialog titles… */
+.heading {
+  font-family: var(--font-sans);
+  font-style: italic;
+  font-weight: 400;
+  color: var(--white);
+}
+
+/* Great Vibes dish and category names */
+.script {
+  font-family: var(--font-script);
+  font-weight: 400;
+  color: var(--white);
+}
+
+/* Small uppercase labels above content */
+.eyebrow {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}

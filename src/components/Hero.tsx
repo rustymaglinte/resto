@@ -3,7 +3,8 @@ import pepper from '../assets/images/hero/pepper.webp';
 import salt from '../assets/images/hero/salt.webp';
 import { Button } from './Button';
 import styles from './Hero.module.css';
-import { labels, useLang } from '../i18n/LanguageContext';
+import { useLang } from '../i18n/lang';
+import { labels } from '../i18n/labels';
 
 export function Hero({ onReserve }: { onReserve: () => void }) {
   const { lang } = useLang();
@@ -16,7 +17,7 @@ export function Hero({ onReserve }: { onReserve: () => void }) {
         />
       </svg>
 
-      <div className={`container ${styles.inner}`} lang={lang}>
+      <div className={`container ${styles.inner}`}>
         <div>
           <h1 id="hero-title" className={styles.title}>
             {labels.heroLine1[lang]}

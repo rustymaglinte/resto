@@ -2,10 +2,11 @@
 // PLACEHOLDER values are marked — replace them with the real details before launch.
 
 export type DayHours = { open: string; close: string } | null; // null = closed
+/** Exactly 7 entries, Sunday first. */
+export type WeekHours = [DayHours, DayHours, DayHours, DayHours, DayHours, DayHours, DayHours];
 
 export const restaurant = {
   name: 'Lutong Bahay',
-  tagline: 'Deliciously prepared, home-cooked food.',
   email: 'hello@lutongbahay.com',
   /** Opening hours and reservation slots are in the restaurant's local time. */
   timeZone: 'Asia/Manila',
@@ -30,7 +31,7 @@ export const restaurant = {
     { open: '11:00', close: '21:00' }, // Thu
     { open: '11:00', close: '22:00' }, // Fri
     { open: '10:00', close: '22:00' }, // Sat
-  ] as DayHours[],
+  ] satisfies WeekHours as WeekHours,
 
   // Last reservation slot is this many minutes before closing.
   lastSeatingMinutes: 60,
@@ -48,7 +49,33 @@ export const fullAddress = (() => {
   return `${a.street}, ${a.city}, ${a.region} ${a.postalCode}`;
 })();
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+
+/** tel: link for the phone number (digits and leading + only). */
+export const telHref = `tel:${restaurant.phone.replace(/[^\d+]/g, '')}`;
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Problems in the opening hours that would silently break the site (e.g. "21.00" or a closing time
+ * after midnight, which the reservation slots don't support). Checked by the test suite and in dev.
+ */
+export function hoursProblems(hours: readonly DayHours[] = restaurant.hours): string[] {
+  const problems: string[] = [];
+  if (hours.length !== 7) problems.push(`hours must have 7 entries (Sunday first), found ${hours.length}`);
+  hours.forEach((h, i) => {
+    if (!h) return;
+    const day = DAY_NAMES[i] ?? `day ${i}`;
+    if (!TIME.test(h.open)) problems.push(`${day}: open "${h.open}" is not HH:MM`);
+    if (!TIME.test(h.close)) problems.push(`${day}: close "${h.close}" is not HH:MM`);
+    else if (TIME.test(h.open) && h.close <= h.open) problems.push(`${day}: closes before it opens (after-midnight closing is not supported)`);
+  });
+  return problems;
+}
+
+if (import.meta.env.DEV) {
+  for (const p of hoursProblems()) console.error(`[restaurant.ts] ${p}`);
+}
 
 export function formatTime(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);

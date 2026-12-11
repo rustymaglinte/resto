@@ -1,37 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-
-/** Site languages. English is the default; visitors can switch to Filipino with the EN / FIL toggle. */
-export type Lang = 'fil' | 'en';
-export const DEFAULT_LANG: Lang = 'en';
-const STORAGE_KEY = 'lb-lang';
-
-type Ctx = { lang: Lang; setLang: (l: Lang) => void };
-const LanguageContext = createContext<Ctx>({ lang: DEFAULT_LANG, setLang: () => {} });
-
-function readStored(): Lang {
-  try {
-    const v = localStorage.getItem(STORAGE_KEY);
-    return v === 'en' || v === 'fil' ? v : DEFAULT_LANG;
-  } catch {
-    return DEFAULT_LANG;
-  }
-}
-
-export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLang] = useState<Lang>(readStored);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, lang);
-    } catch {
-      /* private mode etc. — the choice just won't persist */
-    }
-  }, [lang]);
-
-  return <LanguageContext.Provider value={{ lang, setLang }}>{children}</LanguageContext.Provider>;
-}
-
-export const useLang = () => useContext(LanguageContext);
+import type { Lang } from './lang';
 
 /** Translated UI copy: landing page, buttons and small labels. */
 export const labels = {

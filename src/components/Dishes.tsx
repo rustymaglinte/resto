@@ -3,12 +3,14 @@ import { signatureDishes, type Dish } from '../data/dishes';
 import { getCategory } from '../data/categories';
 import { dishesIntro } from '../data/content';
 import { useReveal } from '../hooks/useReveal';
-import { labels, moreOnDishName, useLang } from '../i18n/LanguageContext';
+import { useLang } from '../i18n/lang';
+import { labels, moreOnDishName } from '../i18n/labels';
 import { Arrow, ArrowButton } from './Button';
 import { DishPhoto } from './DishPhoto';
 import buttonStyles from './Button.module.css';
 import panel from './Panel.module.css';
 import styles from './Dishes.module.css';
+import { cx } from '../ui/cx';
 
 function DishRow({ dish, flip, onMore }: { dish: Dish; flip: boolean; onMore: (d: Dish) => void }) {
   const ref = useReveal<HTMLLIElement>();
@@ -16,11 +18,11 @@ function DishRow({ dish, flip, onMore }: { dish: Dish; flip: boolean; onMore: (d
   const copy = dish.copy[lang];
   const category = getCategory(dish.category);
   return (
-    <li ref={ref} className={['reveal', styles.row, flip && styles.flip].filter(Boolean).join(' ')}>
+    <li ref={ref} className={cx('reveal', styles.row, flip && styles.flip)}>
       <div className={styles.media}>
         <DishPhoto dish={dish} />
       </div>
-      <div className={styles.text} lang={lang}>
+      <div className={styles.text}>
         {category && (
           <Link to={`/menu/${category.id}`} className={styles.category}>
             {category.name[lang]}
@@ -42,7 +44,7 @@ export function Dishes({ onMore }: { onMore: (d: Dish) => void }) {
   const intro = dishesIntro[lang];
   return (
     <section id="menu" className={`container ${styles.section}`} aria-labelledby="dishes-title">
-      <div className={styles.intro} lang={lang}>
+      <div className={styles.intro}>
         <h2 id="dishes-title" className={`${panel.heading} ${styles.introHeading}`}>
           {intro.heading}
         </h2>
@@ -54,7 +56,7 @@ export function Dishes({ onMore }: { onMore: (d: Dish) => void }) {
         ))}
       </ul>
       <div className={styles.more}>
-        <Link to="/menu" className={`${buttonStyles.button} ${buttonStyles.lg}`} lang={lang}>
+        <Link to="/menu" className={`${buttonStyles.button} ${buttonStyles.lg}`}>
           {labels.seeFullMenu[lang]}
           <Arrow />
         </Link>

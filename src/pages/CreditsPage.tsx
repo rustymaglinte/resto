@@ -1,6 +1,7 @@
 import { dishes } from '../data/dishes';
 import { photoCredits } from '../data/photoCredits';
-import { labels, useLang } from '../i18n/LanguageContext';
+import { useLang } from '../i18n/lang';
+import { labels } from '../i18n/labels';
 import { usePageTitle } from '../ui/usePageTitle';
 import menu from './Menu.module.css';
 import styles from './CreditsPage.module.css';
@@ -14,7 +15,7 @@ export function CreditsPage() {
     .filter((r) => r.dish);
 
   return (
-    <div className={`container ${menu.page}`} lang={lang}>
+    <div className={`container ${menu.page}`}>
       <header className={menu.header}>
         <h1 className={menu.title}>{labels.creditsTitle[lang]}</h1>
         <p>{labels.creditsIntro[lang]}</p>

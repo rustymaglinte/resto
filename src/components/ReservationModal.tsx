@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { formatTime, restaurant } from '../data/restaurant';
+import { formatTime, restaurant, telHref } from '../data/restaurant';
 import { Button } from './Button';
 import { Modal } from './Modal';
 import styles from './ReservationModal.module.css';
-import { labels, useLang } from '../i18n/LanguageContext';
+import { useLang } from '../i18n/lang';
+import { labels } from '../i18n/labels';
 
 type Form = {
   name: string;
@@ -181,7 +182,8 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
     );
 
   return (
-    <Modal open={open} onClose={handleClose} title={sentHref ? 'Almost there!' : 'Reserve a table'}>
+    // The form is English-only; its translated buttons carry lang={lang}.
+    <Modal open={open} onClose={handleClose} lang="en" title={sentHref ? 'Almost there!' : 'Reserve a table'}>
       {sentHref ? (
         <div className={styles.done}>
           <h3>Salamat!</h3>
@@ -192,7 +194,7 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
           <p className={styles.note}>
             Nothing opened? <a href={sentHref}>Try again</a>, or email us directly at{' '}
             <a href={`mailto:${restaurant.email}`}>{restaurant.email}</a> or call{' '}
-            <a href={`tel:${restaurant.phone.replace(/\s/g, '')}`}>{restaurant.phone}</a>.
+            <a href={telHref}>{restaurant.phone}</a>.
           </p>
           <div>
             <Button onClick={handleClose} lang={lang}>

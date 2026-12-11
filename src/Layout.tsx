@@ -7,7 +7,8 @@ import { ReservationModal } from './components/ReservationModal';
 import { DishModal } from './components/DishModal';
 import { StoryModal } from './components/StoryModal';
 import { StructuredData } from './components/StructuredData';
-import { labels, useLang } from './i18n/LanguageContext';
+import { useLang } from './i18n/lang';
+import { labels } from './i18n/labels';
 import { UIContext, type UIActions } from './ui/UIContext';
 import { ScrollManager } from './ui/ScrollManager';
 import { CanonicalUrl } from './ui/CanonicalUrl';
@@ -35,7 +36,7 @@ export default function Layout() {
     <UIContext.Provider value={actions}>
       <ScrollManager />
       <CanonicalUrl />
-      <a href="#main" className="skip-link" lang={lang}>
+      <a href="#main" className="skip-link">
         {labels.skipToContent[lang]}
       </a>
       <Navbar />

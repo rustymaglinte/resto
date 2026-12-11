@@ -34,12 +34,9 @@
   padding: 1.5rem clamp(1.25rem, 4vw, 2.5rem) 0.5rem;
 }
 .title {
-  font-family: var(--font-sans);
-  font-style: italic;
-  font-weight: 400;
+  composes: heading from '../styles/type.module.css';
   font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
   line-height: 1.2;
-  color: var(--white);
 }
 .close {
   flex: none;

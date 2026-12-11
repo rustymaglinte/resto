@@ -1,9 +1,8 @@
 import { dishesIn } from '../data/dishes';
 import { categories } from '../data/categories';
 import { absoluteUrl, SITE_URL } from '../data/site';
-import { restaurant } from '../data/restaurant';
+import { DAY_NAMES, restaurant } from '../data/restaurant';
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** schema.org Restaurant data so search engines can show hours, address and menu. */
 export function StructuredData() {
@@ -28,7 +27,7 @@ export function StructuredData() {
       addressCountry: a.country,
     },
     openingHoursSpecification: restaurant.hours.flatMap((h, i) =>
-      h ? [{ '@type': 'OpeningHoursSpecification', dayOfWeek: DAYS[i], opens: h.open, closes: h.close }] : [],
+      h ? [{ '@type': 'OpeningHoursSpecification', dayOfWeek: DAY_NAMES[i], opens: h.open, closes: h.close }] : [],
     ),
     sameAs: Object.values(restaurant.social),
     hasMenu: {

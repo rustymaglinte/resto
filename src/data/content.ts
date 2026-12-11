@@ -1,4 +1,4 @@
-import type { Lang } from '../i18n/LanguageContext';
+import type { Lang } from '../i18n/lang';
 
 // Section copy, kept separate from components so it is easy to edit.
 

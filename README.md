@@ -20,7 +20,7 @@ All text and restaurant details live in `src/data/`, so you never need to touch 
 | --- | --- |
 | `src/data/site.ts` | **The live site's URL** (placeholder `https://lutongbahay.com`), used for social previews, canonical links and search data |
 | `src/data/restaurant.ts` | Name, email, **phone, address, opening hours, social links** (placeholders, marked `PLACEHOLDER`) |
-| `src/data/dishes.ts` | All dishes: name, category, `signature` flag, and a `fil` + `en` copy of each summary, story, ingredients and "best enjoyed with" |
+| `src/data/dishes/<category>.ts` | The dishes of each category (e.g. `seafood.ts`): name, `signature` flag, and a `fil` + `en` copy of each summary, story, ingredients and "best enjoyed with" |
 | `src/data/categories.ts` | Menu categories (order, names and intros in both languages); the id is the URL, e.g. `/menu/seafood` |
 | `src/data/content.ts` | Our Story and Our Dishes intro (in `fil` + `en`), Where to find us copy |
 
@@ -30,8 +30,8 @@ The site is in English by default, with a **EN / FIL** switch in the navbar. The
 
 Translated: the landing page (hero), every button outside the navbar, the dishes, and Our Story. Still English only: the navbar, the reservation form fields, the Location section text, the footer, and search-engine data (`StructuredData.tsx`).
 
-- Dish and story text: `fil` and `en` versions side by side in `src/data/dishes.ts` and `src/data/content.ts`.
-- Hero, nav and button text: the `labels` object in `src/i18n/LanguageContext.tsx`.
+- Dish and story text: `fil` and `en` versions side by side in `src/data/dishes/` and `src/data/content.ts`.
+- Hero, nav and button text: the `labels` object in `src/i18n/labels.ts`.
 
 When you change one language, update the other too. The navbar is not translated: it stays in English in both languages and switches to the hamburger menu below 960px wide.
 
@@ -46,7 +46,7 @@ Opening hours drive the footer, the Location section, search-engine data **and**
 | `/menu/<category>` | That category's dishes, with tabs to switch category |
 | `/credits` | Photo credits for Creative Commons images |
 
-To add a dish: add an entry to `src/data/dishes.ts` with its `category`, and put its photo at `src/assets/images/dishes/<id>.webp` (photos are matched by id automatically; dishes without a photo show a placeholder). Keep exactly one `signature: true` per category.
+To add a dish: add an entry to its category file in `src/data/dishes/`, and put its photo at `src/assets/images/dishes/<id>.webp` (photos are matched by id automatically; dishes without a photo show a placeholder). Keep exactly one `signature: true` per category; `npm test` checks this (and that every dish has a photo).
 
 ## Security headers and caching
 
@@ -82,7 +82,7 @@ cloudflare.config.ts    Cloudflare Worker config (static assets, SPA fallback)
 1. Drop the PNG into `design/source-images/` (dish photos use the same 372×342 Figma export with the shadow baked in).
 2. If it's a new dish, add its name to the list in `scripts/process-images.mjs`.
 3. Run `npm run images`, which writes WebP files into `src/assets/images/`.
-4. For a new dish, import the image and add an entry in `src/data/dishes.ts`.
+4. For a new dish, add its entry to the right file in `src/data/dishes/` (the photo is matched by id).
 
 Higher-resolution sources (about 710px wide for dishes) will look sharper on retina screens. The script handles any size.
 

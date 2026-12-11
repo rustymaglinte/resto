@@ -1,4 +1,4 @@
-import type { Lang } from '../i18n/LanguageContext';
+import type { Lang } from '../i18n/lang';
 
 export const CATEGORY_IDS = [
   'seafood',

@@ -41,11 +41,8 @@
   max-width: 22em;
 }
 .heading {
+  composes: eyebrow from '../styles/type.module.css';
   margin-bottom: 1rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
   color: var(--white);
 }
 .list {
@@ -65,15 +62,6 @@
 }
 .footer address {
   font-style: normal;
-}
-.hours {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.15rem 1rem;
-  margin: 0;
-}
-.hours dd {
-  margin: 0;
 }
 
 .social {

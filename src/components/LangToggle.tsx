@@ -1,4 +1,4 @@
-import { useLang, type Lang } from '../i18n/LanguageContext';
+import { useLang, type Lang } from '../i18n/lang';
 import styles from './LangToggle.module.css';
 
 const OPTIONS: { value: Lang; label: string; name: string }[] = [

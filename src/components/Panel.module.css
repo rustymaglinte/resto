@@ -5,12 +5,9 @@
   background: linear-gradient(160deg, #36500a 0%, var(--forest) 55%);
 }
 .heading {
-  font-family: var(--font-sans);
-  font-style: italic;
-  font-weight: 400;
+  composes: heading from '../styles/type.module.css';
   font-size: var(--fs-h2);
   line-height: 1.15;
-  color: var(--white);
 }
 .rosemary {
   position: absolute;

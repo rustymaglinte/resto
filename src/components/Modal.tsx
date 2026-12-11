@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import styles from './Modal.module.css';
-import { labels, useLang } from '../i18n/LanguageContext';
+import { useLang } from '../i18n/lang';
+import { labels } from '../i18n/labels';
+import { cx } from '../ui/cx';
+import { useScrollLock } from '../ui/useScrollLock';
 
 type Props = {
   open: boolean;
@@ -21,21 +24,15 @@ export function Modal({ open, onClose, title, children, className, lang }: Props
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-      document.body.style.overflow = 'hidden';
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
+    if (open && !dialog.open) dialog.showModal();
+    else if (!open && dialog.open) dialog.close();
   }, [open]);
+  useScrollLock(open);
 
   return (
     <dialog
       ref={ref}
-      className={[styles.dialog, className].filter(Boolean).join(' ')}
+      className={cx(styles.dialog, className)}
       aria-labelledby={titleId}
       lang={lang}
       onClose={onClose}
@@ -47,7 +44,7 @@ export function Modal({ open, onClose, title, children, className, lang }: Props
         <h2 id={titleId} className={styles.title}>
           {title}
         </h2>
-        <button type="button" className={styles.close} onClick={onClose} aria-label={labels.close[uiLang]}>
+        <button type="button" className={styles.close} onClick={onClose} aria-label={labels.close[uiLang]} lang={uiLang}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>

@@ -1,12 +1,14 @@
 import { locationContent } from '../data/content';
-import { fullAddress, hoursSummary, restaurant } from '../data/restaurant';
+import { fullAddress, telHref, restaurant } from '../data/restaurant';
 import { useReveal } from '../hooks/useReveal';
 import { Arrow } from './Button';
 import { Rosemary } from './Rosemary';
 import panel from './Panel.module.css';
 import buttonStyles from './Button.module.css';
 import styles from './Location.module.css';
-import { labels, useLang } from '../i18n/LanguageContext';
+import { useLang } from '../i18n/lang';
+import { labels } from '../i18n/labels';
+import { HoursList } from './HoursList';
 
 export function Location() {
   const ref = useReveal<HTMLDivElement>();
@@ -14,7 +16,7 @@ export function Location() {
   const mapQuery = encodeURIComponent(`${restaurant.name}, ${fullAddress}`);
 
   return (
-    <section id="location" className={`container ${styles.section}`} aria-labelledby="location-title">
+    <section id="location" className={`container ${styles.section}`} aria-labelledby="location-title" lang="en">
       <div ref={ref} className={`reveal ${panel.panel} ${styles.panel}`}>
         <h2 id="location-title" className={panel.heading}>
           Where to
@@ -27,18 +29,11 @@ export function Location() {
             <div>
               <span className={styles.label}>Address</span>
               <address>{fullAddress}</address>
-              <a href={`tel:${restaurant.phone.replace(/\s/g, '')}`}>{restaurant.phone}</a>
+              <a href={telHref}>{restaurant.phone}</a>
             </div>
             <div>
               <span className={styles.label}>Opening hours</span>
-              <dl className={styles.hours}>
-                {hoursSummary().map((h) => (
-                  <div key={h.days} style={{ display: 'contents' }}>
-                    <dt>{h.days}</dt>
-                    <dd>{h.time}</dd>
-                  </div>
-                ))}
-              </dl>
+              <HoursList />
             </div>
           </div>
         </div>

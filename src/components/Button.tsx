@@ -1,10 +1,11 @@
 import type { ButtonHTMLAttributes, AnchorHTMLAttributes } from 'react';
 import styles from './Button.module.css';
+import { cx } from '../ui/cx';
 
 type Variant = { size?: 'md' | 'lg'; solid?: boolean };
 
 const cls = ({ size = 'md', solid }: Variant, extra?: string) =>
-  [styles.button, styles[size], solid && styles.solid, extra].filter(Boolean).join(' ');
+  cx(styles.button, styles[size], solid && styles.solid, extra);
 
 export function Button({ size, solid, className, ...rest }: Variant & ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className={cls({ size, solid }, className)} {...rest} />;

@@ -22,10 +22,9 @@
   border-radius: 8px;
 }
 .name {
-  font-family: var(--font-script);
+  composes: script from '../styles/type.module.css';
   font-size: 1.9rem;
   line-height: 1.1;
-  color: var(--white);
 }
 .item a {
   color: var(--white);

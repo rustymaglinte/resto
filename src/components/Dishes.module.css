@@ -59,11 +59,8 @@
 
 /* category eyebrow above each signature dish */
 .category {
+  composes: eyebrow from '../styles/type.module.css';
   margin-bottom: -1rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
   text-decoration: none;
   color: var(--accent-text);
 }
@@ -85,11 +82,9 @@
   gap: 1.5rem;
 }
 .name {
-  font-family: var(--font-script);
-  font-weight: 400;
+  composes: script from '../styles/type.module.css';
   font-size: var(--fs-dish);
   line-height: 1.1;
-  color: var(--white);
 }
 .summary {
   max-width: 34em;

@@ -1,0 +1,16 @@
+.body {
+  display: grid;
+  gap: 1.1rem;
+  font-size: 1.0625rem;
+}
+.photo {
+  width: 100%;
+  max-height: 300px;
+  margin-bottom: 0.5rem;
+  object-fit: cover;
+  border-radius: var(--radius-photo);
+}
+.signOff {
+  composes: script from '../styles/type.module.css';
+  font-size: 2rem;
+}

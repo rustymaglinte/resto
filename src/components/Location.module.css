@@ -16,12 +16,9 @@
   font-size: 1rem;
 }
 .label {
+  composes: eyebrow from '../styles/type.module.css';
   display: block;
   margin-bottom: 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--accent-text);
 }
 .details address {
@@ -32,16 +29,6 @@
 }
 .details a:hover {
   text-decoration: underline;
-}
-.hours {
-  margin: 0;
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: start;
-  gap: 0 1.25rem;
-}
-.hours dd {
-  margin: 0;
 }
 
 .map {

@@ -13,8 +13,7 @@
   object-fit: cover;
 }
 .name {
-  font-family: var(--font-script);
-  font-weight: 400;
+  composes: script from '../styles/type.module.css';
 }
 .body {
   display: grid;
@@ -22,11 +21,8 @@
   font-size: 1.0625rem;
 }
 .sub {
+  composes: eyebrow from '../styles/type.module.css';
   margin-top: 0.75rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--white);
 }
 .tags {

@@ -1,15 +1,17 @@
 import { Link } from 'react-router';
-import { fullAddress, hoursSummary, restaurant } from '../data/restaurant';
+import { fullAddress, telHref, restaurant } from '../data/restaurant';
 import { Button } from './Button';
 import { FacebookIcon, InstagramIcon, MailIcon, TiktokIcon } from './Icons';
 import styles from './Footer.module.css';
-import { labels, useLang } from '../i18n/LanguageContext';
+import { useLang } from '../i18n/lang';
+import { labels } from '../i18n/labels';
+import { HoursList } from './HoursList';
 
 export function Footer({ onReserve }: { onReserve: () => void }) {
   const { lang } = useLang();
   const year = new Date().getFullYear();
   return (
-    <footer className={styles.footer}>
+    <footer className={styles.footer} lang="en">
       <div className={`container ${styles.cta}`}>
         <p className={styles.ctaTitle}>Hungry? Your table is waiting.</p>
         <Button size="lg" solid onClick={onReserve} lang={lang}>
@@ -56,7 +58,7 @@ export function Footer({ onReserve }: { onReserve: () => void }) {
           <address>
             {fullAddress}
             <br />
-            <a href={`tel:${restaurant.phone.replace(/\s/g, '')}`}>{restaurant.phone}</a>
+            <a href={telHref}>{restaurant.phone}</a>
             <br />
             <a href={`mailto:${restaurant.email}`}>{restaurant.email}</a>
           </address>
@@ -64,14 +66,7 @@ export function Footer({ onReserve }: { onReserve: () => void }) {
 
         <div>
           <p className={styles.heading}>Hours</p>
-          <dl className={styles.hours}>
-            {hoursSummary().map((h) => (
-              <div key={h.days} style={{ display: 'contents' }}>
-                <dt>{h.days}</dt>
-                <dd>{h.time}</dd>
-              </div>
-            ))}
-          </dl>
+          <HoursList />
         </div>
       </div>
 

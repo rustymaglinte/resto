@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
 import { categories } from '../data/categories';
 import { dishesIn } from '../data/dishes';
-import { dishCount, labels, useLang } from '../i18n/LanguageContext';
+import { useLang } from '../i18n/lang';
+import { dishCount, labels } from '../i18n/labels';
 import { Arrow } from '../components/Button';
 import { DishPhoto } from '../components/DishPhoto';
 import { usePageTitle } from '../ui/usePageTitle';
@@ -12,7 +13,7 @@ export function MenuPage() {
   const { lang } = useLang();
   usePageTitle('Menu');
   return (
-    <div className={`container ${styles.page}`} lang={lang}>
+    <div className={`container ${styles.page}`}>
       <header className={styles.header}>
         <h1 className={styles.title}>{labels.menuTitle[lang]}</h1>
         <p>{labels.menuIntro[lang]}</p>

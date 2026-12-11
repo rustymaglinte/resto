@@ -1,7 +1,8 @@
 import couple from '../assets/images/story/couple.webp';
 import { storyContent } from '../data/content';
 import { useReveal } from '../hooks/useReveal';
-import { labels, useLang } from '../i18n/LanguageContext';
+import { useLang } from '../i18n/lang';
+import { labels } from '../i18n/labels';
 import { ArrowButton } from './Button';
 import { Rosemary } from './Rosemary';
 import panel from './Panel.module.css';
@@ -18,17 +19,16 @@ export function Story({ onMore }: { onMore: () => void }) {
           className={styles.photo}
           src={couple}
           alt={copy.photoAlt}
-          lang={lang}
           width={503}
           height={398}
           loading="lazy"
         />
-        <div className={styles.content} lang={lang}>
+        <div className={styles.content}>
           <h2 id="story-title" className={panel.heading}>
             {copy.heading}
           </h2>
-          {copy.intro.map((p) => (
-            <p key={p}>{p}</p>
+          {copy.intro.map((text, idx) => (
+            <p key={idx}>{text}</p>
           ))}
           <div>
             <ArrowButton onClick={onMore} aria-haspopup="dialog">

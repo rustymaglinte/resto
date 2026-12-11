@@ -1,6 +1,8 @@
 import type { Dish } from '../data/dishes';
-import { labels, useLang } from '../i18n/LanguageContext';
+import { useLang } from '../i18n/lang';
+import { labels } from '../i18n/labels';
 import styles from './DishPhoto.module.css';
+import { cx } from '../ui/cx';
 
 /** decorative: the photo sits inside a link/card that is already named, so screen readers skip it. */
 type Props = { dish: Dish; className?: string; eager?: boolean; decorative?: boolean };
@@ -11,7 +13,7 @@ export function DishPhoto({ dish, className, eager, decorative }: Props) {
   if (!dish.image) {
     return (
       <div
-        className={[styles.placeholder, className].filter(Boolean).join(' ')}
+        className={cx(styles.placeholder, className)}
         {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': dish.name })}
       >
         <span className={styles.phName}>{dish.name}</span>
@@ -21,7 +23,7 @@ export function DishPhoto({ dish, className, eager, decorative }: Props) {
   }
   return (
     <img
-      className={[styles.photo, className].filter(Boolean).join(' ')}
+      className={cx(styles.photo, className)}
       src={dish.image}
       alt={decorative ? '' : dish.copy[lang].alt}
       width={355}

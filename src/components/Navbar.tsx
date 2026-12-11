@@ -4,6 +4,8 @@ import { ButtonLink } from './Button';
 import { LangToggle } from './LangToggle';
 import { restaurant } from '../data/restaurant';
 import styles from './Navbar.module.css';
+import { cx } from '../ui/cx';
+import { useScrollLock } from '../ui/useScrollLock';
 
 // The navbar stays in English whichever language is selected.
 // `section` is the matching section id on the home page (used for scroll highlighting).
@@ -43,7 +45,9 @@ export function Navbar() {
     return () => io.disconnect();
   }, [onHome]);
 
-  // While the mobile menu is open: lock page scroll, close on Esc, and make the page behind it
+  useScrollLock(open);
+
+  // While the mobile menu is open: close on Esc, and make the page behind it
   // inert so keyboard focus and screen readers stay inside the menu.
   useEffect(() => {
     if (!open) return;
@@ -51,12 +55,10 @@ export function Navbar() {
       (el): el is HTMLElement => !!el,
     );
     behind.forEach((el) => (el.inert = true));
-    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     window.addEventListener('keydown', onKey);
     return () => {
       behind.forEach((el) => (el.inert = false));
-      document.body.style.overflow = '';
       window.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -65,7 +67,7 @@ export function Navbar() {
   const close = () => setOpen(false);
 
   return (
-    <header className={[styles.nav, scrolled && styles.scrolled, open && styles.open].filter(Boolean).join(' ')}>
+    <header className={cx(styles.nav, scrolled && styles.scrolled, open && styles.open)}>
       <nav className={`container ${styles.inner}`} aria-label="Main" lang="en">
         <Link to="/" className={styles.logo} onClick={close}>
           {restaurant.name}

@@ -1,7 +1,8 @@
 import { Link, NavLink, useParams } from 'react-router';
 import { categories, getCategory } from '../data/categories';
 import { dishesIn, type Dish } from '../data/dishes';
-import { labels, moreOnDishName, useLang } from '../i18n/LanguageContext';
+import { useLang } from '../i18n/lang';
+import { labels, moreOnDishName } from '../i18n/labels';
 import { Arrow, ArrowButton } from '../components/Button';
 import { DishPhoto } from '../components/DishPhoto';
 import { useUI } from '../ui/UIContext';
@@ -42,7 +43,7 @@ export function CategoryPage() {
   const items = [...dishesIn(category.id)].sort((a, b) => Number(!!b.signature) - Number(!!a.signature));
 
   return (
-    <div className={`container ${styles.page}`} lang={lang}>
+    <div className={`container ${styles.page}`}>
       <header className={styles.header}>
         <Link to="/menu" className={styles.crumb}>
           <Arrow />
