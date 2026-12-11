@@ -9,7 +9,10 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # type-check and build for production
 npm run preview    # serve the production build locally
-npm run deploy     # build and deploy to Cloudflare (run `npx cf login` once first)
+npm run check      # type-check + lint + tests (run before committing)
+npm run lint       # ESLint only
+npm test           # unit tests only (Vitest)
+npm run deploy     # check, then build and deploy to Cloudflare (run `npx cf login` once first)
 ```
 
 ## Editing content
@@ -47,6 +50,13 @@ Opening hours drive the footer, the Location section, search-engine data **and**
 | `/credits` | Photo credits for Creative Commons images |
 
 To add a dish: add an entry to its category file in `src/data/dishes/`, and put its photo at `src/assets/images/dishes/<id>.webp` (photos are matched by id automatically; dishes without a photo show a placeholder). Keep exactly one `signature: true` per category; `npm test` checks this (and that every dish has a photo).
+
+## Tests
+
+`npm test` runs fast unit tests (no browser needed):
+
+- `src/lib/reservation.test.ts`: reservation rules (Manila time, slots, validation, the email it builds).
+- `src/data/data.test.ts`: content checks that catch silent mistakes, such as a typo in the opening hours, a category with zero or two signature dishes, a dish missing its photo or a translation, or a photo credit with a disallowed license.
 
 ## Security headers and caching
 
