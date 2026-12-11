@@ -1,0 +1,29 @@
+.photo {
+  width: 100%;
+  aspect-ratio: 355 / 325;
+  object-fit: cover;
+}
+.placeholder {
+  display: grid;
+  place-content: center;
+  gap: 0.25rem;
+  width: 100%;
+  aspect-ratio: 355 / 325;
+  padding: 1rem;
+  text-align: center;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(141, 150, 26, 0.35), transparent 60%),
+    linear-gradient(160deg, #3a5a0b, var(--forest));
+}
+.phName {
+  font-family: var(--font-script);
+  font-size: 2rem;
+  line-height: 1.1;
+  color: var(--white);
+}
+.phNote {
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}

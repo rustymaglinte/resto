@@ -1,0 +1,51 @@
+import { useMemo, useState } from 'react';
+import { Outlet } from 'react-router';
+import type { Dish } from './data/dishes';
+import { Navbar } from './components/Navbar';
+import { Footer } from './components/Footer';
+import { ReservationModal } from './components/ReservationModal';
+import { DishModal } from './components/DishModal';
+import { StoryModal } from './components/StoryModal';
+import { StructuredData } from './components/StructuredData';
+import { labels, useLang } from './i18n/LanguageContext';
+import { UIContext, type UIActions } from './ui/UIContext';
+import { ScrollManager } from './ui/ScrollManager';
+
+/** Shared page shell: navbar, footer and the site-wide dialogs. Pages render in <Outlet />. */
+export default function Layout() {
+  const [reserveOpen, setReserveOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [dish, setDish] = useState<Dish | null>(null);
+  const { lang } = useLang();
+
+  const actions = useMemo<UIActions>(
+    () => ({
+      openReserve: () => {
+        setDish(null);
+        setReserveOpen(true);
+      },
+      openDish: setDish,
+      openStory: () => setStoryOpen(true),
+    }),
+    [],
+  );
+
+  return (
+    <UIContext.Provider value={actions}>
+      <ScrollManager />
+      <a href="#main" className="skip-link" lang={lang}>
+        {labels.skipToContent[lang]}
+      </a>
+      <Navbar />
+      <main id="main">
+        <Outlet />
+      </main>
+      <Footer onReserve={actions.openReserve} />
+
+      <ReservationModal open={reserveOpen} onClose={() => setReserveOpen(false)} />
+      <DishModal dish={dish} onClose={() => setDish(null)} onReserve={actions.openReserve} />
+      <StoryModal open={storyOpen} onClose={() => setStoryOpen(false)} />
+      <StructuredData />
+    </UIContext.Provider>
+  );
+}

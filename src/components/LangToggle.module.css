@@ -1,0 +1,36 @@
+.toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+}
+.option {
+  min-width: 44px;
+  padding: 0.3rem 0.65rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--white);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    background-color 0.2s var(--ease),
+    color 0.2s var(--ease);
+}
+.option:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.option[aria-pressed='true'] {
+  background: var(--white);
+  color: var(--forest);
+}
+
+@media (max-width: 960px) {
+  .option {
+    min-width: 64px;
+    padding: 0.5rem 1rem;
+    font-size: 1rem;
+  }
+}

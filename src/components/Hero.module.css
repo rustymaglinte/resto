@@ -1,0 +1,91 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  padding-top: var(--nav-top-h);
+  padding-bottom: clamp(4rem, 8vw, 7rem);
+  background: linear-gradient(180deg, #314407 0%, #3a5808 120px, #3e6009 220px, var(--green) 320px);
+  overflow: hidden;
+}
+
+/* The soft lighter wave from the design */
+.wave {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 360px;
+  z-index: -1;
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 2rem;
+  min-height: clamp(520px, 44vw, 640px);
+}
+
+.title {
+  font-family: var(--font-sans);
+  font-style: italic;
+  font-weight: 300;
+  font-size: var(--fs-hero);
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: clamp(2rem, 4vw, 3.75rem);
+}
+
+.art {
+  position: relative;
+  width: 100%;
+  max-width: 595px;
+  justify-self: end;
+  aspect-ratio: 595 / 505;
+}
+.plateWrap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 80%;
+  /* shadow on the wrapper so it stays put while the plate turns */
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.28));
+}
+.plate {
+  width: 100%;
+  animation: spin 120s linear infinite;
+}
+.pepper {
+  position: absolute;
+  left: 77%;
+  top: 35%;
+  width: 23%;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.3));
+}
+.salt {
+  position: absolute;
+  left: 72%;
+  top: 70%;
+  width: 21%;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.3));
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 860px) {
+  .hero {
+    padding-top: calc(var(--nav-top-h) + 2rem);
+  }
+  .inner {
+    grid-template-columns: 1fr;
+    text-align: center;
+    min-height: 0;
+    gap: 3rem;
+  }
+  .art {
+    justify-self: center;
+    max-width: 420px;
+  }
+}

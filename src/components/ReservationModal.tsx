@@ -1,0 +1,264 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { formatTime, restaurant } from '../data/restaurant';
+import { Button } from './Button';
+import { Modal } from './Modal';
+import styles from './ReservationModal.module.css';
+import { labels, useLang } from '../i18n/LanguageContext';
+
+type Form = {
+  name: string;
+  email: string;
+  phone: string;
+  date: string;
+  time: string;
+  guests: string;
+  occasion: string;
+  notes: string;
+};
+type Errors = Partial<Record<keyof Form, string>>;
+
+const EMPTY: Form = { name: '', email: '', phone: '', date: '', time: '', guests: '2', occasion: '', notes: '' };
+const OCCASIONS = ['', 'Birthday', 'Anniversary', 'Family gathering', 'Business meal', 'Other'];
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const toISODate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toMinutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+};
+const fromMinutes = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+const parseDate = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+/** 30-minute reservation slots for a given date, respecting opening hours and last seating. */
+function slotsFor(iso: string): string[] {
+  if (!iso) return [];
+  const hours = restaurant.hours[parseDate(iso).getDay()];
+  if (!hours) return [];
+  const slots: string[] = [];
+  const last = toMinutes(hours.close) - restaurant.lastSeatingMinutes;
+  let t = toMinutes(hours.open);
+  // Today: only future slots (with a 1h buffer).
+  if (iso === toISODate(new Date())) {
+    const now = new Date();
+    t = Math.max(t, Math.ceil((now.getHours() * 60 + now.getMinutes() + 60) / 30) * 30);
+  }
+  for (; t <= last; t += 30) slots.push(fromMinutes(t));
+  return slots;
+}
+
+function validate(f: Form): Errors {
+  const e: Errors = {};
+  if (f.name.trim().length < 2) e.name = 'Please enter your name.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) e.email = 'Please enter a valid email address.';
+  if (f.phone.replace(/[^\d]/g, '').length < 7) e.phone = 'Please enter a phone number we can reach you on.';
+  if (!f.date) e.date = 'Please choose a date.';
+  else if (f.date < toISODate(new Date())) e.date = 'Please choose a date from today onwards.';
+  else if (!restaurant.hours[parseDate(f.date).getDay()]) e.date = 'We are closed on that day. Please pick another date.';
+  else if (slotsFor(f.date).length === 0) e.date = 'No more tables today. Please pick another date.';
+  if (!e.date && !f.time) e.time = 'Please choose a time.';
+  const g = Number(f.guests);
+  if (!Number.isInteger(g) || g < 1 || g > 20) e.guests = 'Party size must be between 1 and 20.';
+  return e;
+}
+
+function buildMailto(f: Form) {
+  const when = parseDate(f.date).toLocaleDateString('en-PH', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  const subject = `Table reservation: ${f.guests} ${Number(f.guests) === 1 ? 'guest' : 'guests'}, ${when} at ${formatTime(f.time)}`;
+  const body = [
+    `Hello ${restaurant.name},`,
+    '',
+    'I would like to reserve a table:',
+    '',
+    `Name: ${f.name}`,
+    `Date: ${when}`,
+    `Time: ${formatTime(f.time)}`,
+    `Guests: ${f.guests}`,
+    ...(f.occasion ? [`Occasion: ${f.occasion}`] : []),
+    `Phone: ${f.phone}`,
+    `Email: ${f.email}`,
+    ...(f.notes.trim() ? ['', 'Notes:', f.notes.trim()] : []),
+    '',
+    'Thank you!',
+  ].join('\n');
+  return `mailto:${restaurant.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+export function ReservationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [errors, setErrors] = useState<Errors>({});
+  const [sentHref, setSentHref] = useState<string | null>(null);
+  const { lang } = useLang();
+
+  const today = toISODate(new Date());
+  const maxDate = toISODate(new Date(Date.now() + 90 * 864e5));
+  const slots = useMemo(() => slotsFor(form.date), [form.date]);
+
+  const set = <K extends keyof Form>(key: K, value: Form[K]) => {
+    setForm((f) => {
+      const next = { ...f, [key]: value };
+      if (key === 'date' && !slotsFor(value).includes(f.time)) next.time = '';
+      return next;
+    });
+    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
+  };
+
+  const handleClose = () => {
+    onClose();
+    // reset after the close animation
+    setTimeout(() => {
+      setSentHref(null);
+      setErrors({});
+    }, 300);
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const errs = validate(form);
+    setErrors(errs);
+    const first = Object.keys(errs)[0];
+    if (first) {
+      document.getElementById(`res-${first}`)?.focus();
+      return;
+    }
+    const href = buildMailto(form);
+    window.location.href = href;
+    setSentHref(href);
+    setForm(EMPTY);
+  };
+
+  const field = (key: keyof Form) => ({
+    id: `res-${key}`,
+    name: key,
+    value: form[key],
+    'aria-invalid': errors[key] ? true : undefined,
+    'aria-describedby': errors[key] ? `res-${key}-err` : undefined,
+  });
+  const err = (key: keyof Form) =>
+    errors[key] && (
+      <span id={`res-${key}-err`} className={styles.error} role="alert">
+        {errors[key]}
+      </span>
+    );
+
+  return (
+    <Modal open={open} onClose={handleClose} title={sentHref ? 'Almost there!' : 'Reserve a table'}>
+      {sentHref ? (
+        <div className={styles.done}>
+          <h3>Salamat!</h3>
+          <p>
+            Your email app should now be open with your reservation details filled in. Just press <strong>Send</strong>{' '}
+            and we will confirm your table by reply.
+          </p>
+          <p className={styles.note}>
+            Nothing opened? <a href={sentHref}>Try again</a>, or email us directly at{' '}
+            <a href={`mailto:${restaurant.email}`}>{restaurant.email}</a> or call{' '}
+            <a href={`tel:${restaurant.phone.replace(/\s/g, '')}`}>{restaurant.phone}</a>.
+          </p>
+          <div>
+            <Button onClick={handleClose} lang={lang}>
+              {labels.done[lang]}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form className={styles.form} onSubmit={submit} noValidate>
+          <p className={styles.lead}>
+            Tell us when you would like to visit. We will open an email to {restaurant.email} with your details ready
+            to send.
+          </p>
+
+          <div className={`${styles.field} ${styles.full}`}>
+            <label htmlFor="res-name">Full name</label>
+            <input {...field('name')} autoComplete="name" onChange={(e) => set('name', e.target.value)} />
+            {err('name')}
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="res-email">Email</label>
+            <input {...field('email')} type="email" autoComplete="email" onChange={(e) => set('email', e.target.value)} />
+            {err('email')}
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="res-phone">Phone</label>
+            <input {...field('phone')} type="tel" autoComplete="tel" onChange={(e) => set('phone', e.target.value)} />
+            {err('phone')}
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="res-date">Date</label>
+            <input
+              {...field('date')}
+              type="date"
+              min={today}
+              max={maxDate}
+              onChange={(e) => set('date', e.target.value)}
+            />
+            {err('date')}
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="res-time">Time</label>
+            <select {...field('time')} disabled={!slots.length} onChange={(e) => set('time', e.target.value)}>
+              <option value="">{form.date ? (slots.length ? 'Select a time' : 'No times available') : 'Pick a date first'}</option>
+              {slots.map((s) => (
+                <option key={s} value={s}>
+                  {formatTime(s)}
+                </option>
+              ))}
+            </select>
+            {err('time')}
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="res-guests">Guests</label>
+            <input
+              {...field('guests')}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={20}
+              onChange={(e) => set('guests', e.target.value)}
+            />
+            {err('guests') || <span className={styles.hint}>For groups over 20, please email us.</span>}
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="res-occasion">Occasion (optional)</label>
+            <select {...field('occasion')} onChange={(e) => set('occasion', e.target.value)}>
+              {OCCASIONS.map((o) => (
+                <option key={o} value={o}>
+                  {o || 'None'}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className={`${styles.field} ${styles.full}`}>
+            <label htmlFor="res-notes">Notes (optional)</label>
+            <textarea
+              {...field('notes')}
+              placeholder="Allergies, high chair, seating preference…"
+              onChange={(e) => set('notes', e.target.value)}
+            />
+          </div>
+
+          <div className={styles.actions}>
+            <Button type="submit" size="lg" solid lang={lang}>
+              {labels.requestReservation[lang]}
+            </Button>
+            <span className={styles.note}>Your reservation is confirmed once we reply.</span>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}

@@ -1,0 +1,41 @@
+import { Link } from 'react-router';
+import { categories } from '../data/categories';
+import { dishesIn } from '../data/dishes';
+import { dishCount, labels, useLang } from '../i18n/LanguageContext';
+import { Arrow } from '../components/Button';
+import { DishPhoto } from '../components/DishPhoto';
+import { usePageTitle } from '../ui/usePageTitle';
+import styles from './Menu.module.css';
+
+/** /menu — pick a category. */
+export function MenuPage() {
+  const { lang } = useLang();
+  usePageTitle('Menu');
+  return (
+    <div className={`container ${styles.page}`} lang={lang}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>{labels.menuTitle[lang]}</h1>
+        <p>{labels.menuIntro[lang]}</p>
+      </header>
+
+      <ul className={styles.tiles}>
+        {categories.map((c) => {
+          const items = dishesIn(c.id);
+          const cover = items.find((d) => d.signature) ?? items[0];
+          return (
+            <li key={c.id}>
+              <Link to={`/menu/${c.id}`} className={styles.tile}>
+                <div className={styles.tileMedia}>{cover && <DishPhoto dish={cover} />}</div>
+                <h2 className={styles.tileName}>{c.name[lang]}</h2>
+                <span className={styles.tileMeta}>
+                  {dishCount(lang, items.length)}
+                  <Arrow />
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

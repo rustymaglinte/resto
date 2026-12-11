@@ -1,0 +1,74 @@
+.section {
+  padding-block: clamp(2rem, 4vw, 3rem) clamp(4rem, 8vw, 7rem);
+}
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 433fr) minmax(0, 752fr);
+  gap: 2rem;
+  padding: clamp(2rem, 5vw, 4.5rem) clamp(1.5rem, 10vw, 7.4rem) clamp(2rem, 5vw, 4.5rem) clamp(1.5rem, 10vw, 7.4rem);
+  padding-right: clamp(1.5rem, 9vw, 8.5rem);
+}
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.5rem 2.5rem;
+  margin-top: 2rem;
+  font-size: 1rem;
+}
+.label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--olive);
+  filter: brightness(1.35);
+}
+.details address {
+  font-style: normal;
+}
+.details a {
+  text-decoration: none;
+}
+.details a:hover {
+  text-decoration: underline;
+}
+.hours {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 0 1.25rem;
+}
+.hours dd {
+  margin: 0;
+}
+
+.map {
+  margin-top: 3rem;
+  border-radius: var(--radius-photo);
+  overflow: hidden;
+  aspect-ratio: 1185 / 585;
+  background: #d9d9d9;
+}
+.map iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  filter: saturate(0.85);
+}
+.directions {
+  margin-top: 1.25rem;
+  text-align: right;
+}
+
+@media (max-width: 860px) {
+  .panel {
+    grid-template-columns: 1fr;
+  }
+  .map {
+    aspect-ratio: 4 / 3;
+  }
+}

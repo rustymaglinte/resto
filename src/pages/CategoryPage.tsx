@@ -1,0 +1,73 @@
+import { Link, NavLink, Navigate, useParams } from 'react-router';
+import { categories, getCategory } from '../data/categories';
+import { dishesIn, type Dish } from '../data/dishes';
+import { labels, moreOnDishName, useLang } from '../i18n/LanguageContext';
+import { Arrow, ArrowButton } from '../components/Button';
+import { DishPhoto } from '../components/DishPhoto';
+import { useUI } from '../ui/UIContext';
+import { usePageTitle } from '../ui/usePageTitle';
+import styles from './Menu.module.css';
+
+function DishCard({ dish }: { dish: Dish }) {
+  const { lang } = useLang();
+  const { openDish } = useUI();
+  return (
+    <li className={styles.card}>
+      <div className={styles.cardMedia}>
+        {dish.signature && <span className={styles.badge}>{labels.signature[lang]}</span>}
+        <DishPhoto dish={dish} />
+      </div>
+      <h2 className={styles.cardName}>{dish.name}</h2>
+      <p className={styles.cardSummary}>{dish.copy[lang].summary}</p>
+      <div className={styles.cardMore}>
+        <ArrowButton onClick={() => openDish(dish)} aria-haspopup="dialog" aria-label={moreOnDishName(lang, dish.name)}>
+          {labels.moreOnDish[lang]}
+        </ArrowButton>
+      </div>
+    </li>
+  );
+}
+
+/** /menu/:category — the dishes of one category, with tabs to switch category. */
+export function CategoryPage() {
+  const { category: slug } = useParams();
+  const { lang } = useLang();
+  const category = getCategory(slug);
+  usePageTitle(category ? `${category.name.en} Menu` : 'Menu');
+
+  if (!category) return <Navigate to="/menu" replace />;
+
+  // Signature dish first, then the rest in menu order.
+  const items = [...dishesIn(category.id)].sort((a, b) => Number(!!b.signature) - Number(!!a.signature));
+
+  return (
+    <div className={`container ${styles.page}`} lang={lang}>
+      <header className={styles.header}>
+        <Link to="/menu" className={styles.crumb}>
+          <Arrow />
+          {labels.allCategories[lang]}
+        </Link>
+        <h1 className={`${styles.title} ${styles.scriptTitle}`}>{category.name[lang]}</h1>
+        <p>{category.intro[lang]}</p>
+      </header>
+
+      <nav className={styles.tabs} aria-label={labels.categoriesNav[lang]}>
+        <ul className={styles.tabList}>
+          {categories.map((c) => (
+            <li key={c.id}>
+              <NavLink to={`/menu/${c.id}`} className={styles.tab}>
+                {c.name[lang]}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <ul className={styles.grid}>
+        {items.map((d) => (
+          <DishCard key={d.id} dish={d} />
+        ))}
+      </ul>
+    </div>
+  );
+}

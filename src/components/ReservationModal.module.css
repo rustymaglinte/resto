@@ -1,0 +1,103 @@
+.form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.1rem 1.25rem;
+  font-size: 1rem;
+}
+.lead {
+  grid-column: 1 / -1;
+  margin-bottom: 0.25rem;
+  color: var(--text-muted);
+}
+.field {
+  display: grid;
+  gap: 0.4rem;
+}
+.full {
+  grid-column: 1 / -1;
+}
+.field label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--white);
+}
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--white);
+  font: inherit;
+  color-scheme: dark;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.field input,
+.field select {
+  height: 3.1rem;
+}
+.field textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+.field select option {
+  background: var(--forest);
+}
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--white);
+  background: rgba(255, 255, 255, 0.1);
+}
+.field [aria-invalid='true'] {
+  border-color: #ffb4a2;
+}
+.error {
+  font-size: 0.85rem;
+  color: #ffcdbf;
+}
+.hint {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+.note {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.done {
+  display: grid;
+  gap: 1rem;
+  text-align: center;
+  padding-block: 1rem;
+}
+.done h3 {
+  font-family: var(--font-script);
+  font-weight: 400;
+  font-size: 2.75rem;
+  line-height: 1.1;
+  color: var(--white);
+}
+.done a {
+  color: var(--white);
+}
+
+@media (max-width: 560px) {
+  .form {
+    grid-template-columns: 1fr;
+  }
+}

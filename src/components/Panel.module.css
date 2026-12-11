@@ -1,0 +1,30 @@
+/* Shared dark panel used by Our Story and Where to find us */
+.panel {
+  position: relative;
+  border-radius: var(--radius-photo);
+  background: linear-gradient(160deg, #36500a 0%, var(--forest) 55%);
+}
+.heading {
+  font-family: var(--font-sans);
+  font-style: italic;
+  font-weight: 400;
+  font-size: var(--fs-h2);
+  line-height: 1.15;
+  color: var(--white);
+}
+.rosemary {
+  position: absolute;
+  right: -28px;
+  bottom: -14px;
+  width: clamp(100px, 10vw, 150px);
+  pointer-events: none;
+  transform: rotate(8deg);
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
+}
+
+@media (max-width: 860px) {
+  .rosemary {
+    right: -6px;
+    width: 84px;
+  }
+}
