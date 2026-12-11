@@ -1,4 +1,6 @@
 // Decorative rosemary sprig drawn in SVG (stands in for the photo cut-out in the design).
+import { useId } from 'react';
+
 type Props = { className?: string };
 
 // Stem: quadratic curve from the cut end (bottom-left) to the tip (top-right).
@@ -35,14 +37,18 @@ const NEEDLES = Array.from({ length: 46 }, (_, i) => {
 });
 
 export function Rosemary({ className }: Props) {
+  // two sprigs render on the home page: unique gradient ids keep the HTML valid
+  const id = useId();
+  const dark = `${id}-dark`;
+  const light = `${id}-light`;
   return (
     <svg className={className} viewBox="0 0 140 205" fill="none" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id="rm-dark" x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id={dark} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#5e8a1f" />
           <stop offset="1" stopColor="#a9cf5e" />
         </linearGradient>
-        <linearGradient id="rm-light" x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id={light} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#b5d86c" />
           <stop offset="1" stopColor="#f3fad8" />
         </linearGradient>
@@ -58,7 +64,7 @@ export function Rosemary({ className }: Props) {
           key={i}
           // a slim leaf shape pointing along +x, then rotated into place
           d={`M0 0 Q ${n.len * 0.45} ${-n.w} ${n.len} 0 Q ${n.len * 0.45} ${n.w} 0 0 Z`}
-          fill={n.light ? 'url(#rm-light)' : 'url(#rm-dark)'}
+          fill={`url(#${n.light ? light : dark})`}
           stroke="#2c430a"
           strokeWidth="0.35"
           transform={`translate(${n.x} ${n.y}) rotate(${n.angle})`}

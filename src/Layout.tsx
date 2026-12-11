@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import type { Dish } from './data/dishes';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -18,6 +18,17 @@ export default function Layout() {
   const [reserveOpen, setReserveOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
   const [dish, setDish] = useState<Dish | null>(null);
+
+  // Close any open dialog when the page changes (e.g. the phone's Back button), so it can't
+  // stay on screen over a different page.
+  const { key } = useLocation();
+  const [lastKey, setLastKey] = useState(key);
+  if (key !== lastKey) {
+    setLastKey(key);
+    setDish(null);
+    setStoryOpen(false);
+    setReserveOpen(false);
+  }
   const { lang } = useLang();
 
   const actions = useMemo<UIActions>(

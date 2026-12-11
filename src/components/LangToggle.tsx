@@ -20,8 +20,9 @@ export function LangToggle() {
           title={o.name}
           onClick={() => setLang(o.value)}
         >
-          <span aria-hidden="true">{o.label}</span>
-          <span className="visually-hidden">{o.name}</span>
+          {o.label}
+          {/* visible text stays first in the name ("EN (English)") so voice control can say "click EN" */}
+          <span className="visually-hidden"> ({o.name})</span>
         </button>
       ))}
     </div>

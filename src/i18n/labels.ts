@@ -23,7 +23,6 @@ export const labels = {
   close: { fil: 'Isara', en: 'Close' },
 
   seeFullMenu: { fil: 'Tingnan ang Buong Menu', en: 'See the full menu' },
-  viewCategory: { fil: 'Tingnan ang mga putahe', en: 'View dishes' },
 
   // Dish pop-up
   keyIngredients: { fil: 'Mga pangunahing sangkap', en: 'Key ingredients' },
@@ -69,6 +68,3 @@ export const labels = {
 export const dishCount = (lang: Lang, n: number) =>
   lang === 'fil' ? `${n} putahe` : `${n} ${n === 1 ? 'dish' : 'dishes'}`;
 
-/** "More on Adobo" style accessible name for each dish button. */
-export const moreOnDishName = (lang: Lang, dish: string) =>
-  lang === 'fil' ? `Higit pa sa ${dish}` : `More on ${dish}`;

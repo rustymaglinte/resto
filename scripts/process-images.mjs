@@ -2,7 +2,7 @@
 // Dish exports from Figma have the offset shadow baked in (372x342 = 355x325 photo + 17px shadow),
 // so we crop the photo out and draw the shadow in CSS instead.
 import sharp from 'sharp';
-import { mkdir, readFile, access } from 'node:fs/promises';
+import { mkdir, readFile, readdir, access } from 'node:fs/promises';
 import path from 'node:path';
 
 const SRC = 'design/source-images';
@@ -68,3 +68,15 @@ for (const entry of credits) {
     .toFile(dest);
   console.log(`${dest}  ${info.width}x${info.height}  ${(info.size / 1024).toFixed(0)} KB`);
 }
+
+// Third pass: small thumbnails of every dish photo for the Photo Credits page (2x of 96x88),
+// so that page doesn't download every full-size photo.
+const thumbsDir = path.join(OUT, 'thumbs');
+await mkdir(thumbsDir, { recursive: true });
+for (const file of (await readdir(path.join(OUT, 'dishes'))).filter((f) => f.endsWith('.webp'))) {
+  await sharp(path.join(OUT, 'dishes', file))
+    .resize(192, 176, { fit: 'cover' })
+    .webp({ quality: 75 })
+    .toFile(path.join(thumbsDir, file));
+}
+console.log(`${thumbsDir}  thumbnails written`);

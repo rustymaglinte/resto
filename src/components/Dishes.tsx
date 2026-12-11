@@ -4,7 +4,7 @@ import { getCategory } from '../data/categories';
 import { dishesIntro } from '../data/content';
 import { useReveal } from '../hooks/useReveal';
 import { useLang } from '../i18n/lang';
-import { labels, moreOnDishName } from '../i18n/labels';
+import { labels } from '../i18n/labels';
 import { Arrow, ArrowButton } from './Button';
 import { DishPhoto } from './DishPhoto';
 import buttonStyles from './Button.module.css';
@@ -30,8 +30,9 @@ function DishRow({ dish, flip, onMore }: { dish: Dish; flip: boolean; onMore: (d
         )}
         <h3 className={styles.name}>{dish.name}</h3>
         <p className={styles.summary}>{copy.summary}</p>
-        <ArrowButton onClick={() => onMore(dish)} aria-haspopup="dialog" aria-label={moreOnDishName(lang, dish.name)}>
+        <ArrowButton onClick={() => onMore(dish)} aria-haspopup="dialog">
           {labels.moreOnDish[lang]}
+          <span className="visually-hidden">: {dish.name}</span>
         </ArrowButton>
       </div>
     </li>

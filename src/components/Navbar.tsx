@@ -20,7 +20,21 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('home');
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
+
+  // Close the mobile menu on any navigation (including Back)…
+  const [lastKey, setLastKey] = useState(key);
+  if (key !== lastKey) {
+    setLastKey(key);
+    setOpen(false);
+  }
+  // …and when the window grows past the mobile breakpoint (the menu button disappears there).
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 961px)');
+    const onChange = () => desktop.matches && setOpen(false);
+    desktop.addEventListener('change', onChange);
+    return () => desktop.removeEventListener('change', onChange);
+  }, []);
   const onHome = pathname === '/';
   const active = onHome ? activeSection : pathname.startsWith('/menu') ? 'menu' : '';
 

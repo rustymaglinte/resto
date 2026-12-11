@@ -20,6 +20,9 @@ export function Modal({ open, onClose, title, children, className, lang }: Props
   const ref = useRef<HTMLDialogElement>(null);
   // Unique per dialog: several dialogs are mounted at once, so a fixed id would label them all the same.
   const titleId = useId();
+  // Where the current click started: only a press *and* release on the backdrop closes the dialog,
+  // so selecting text in a field and releasing outside doesn't dismiss it.
+  const pressedOnBackdrop = useRef(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -36,8 +39,12 @@ export function Modal({ open, onClose, title, children, className, lang }: Props
       aria-labelledby={titleId}
       lang={lang}
       onClose={onClose}
+      onPointerDown={(e) => {
+        pressedOnBackdrop.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (pressedOnBackdrop.current && e.target === e.currentTarget) onClose();
+        pressedOnBackdrop.current = false;
       }}
     >
       <div className={styles.header}>

@@ -47,6 +47,5 @@ export const dishesIntro: Record<Lang, { heading: string; body: string }> = {
 };
 
 export const locationContent = {
-  heading: 'Where to find us',
   body: 'Tucked into a quiet corner of Poblacion, our doors are a short walk from the main road, with street parking nearby. Come hungry, bring the family, and let us cook for you. Walk-ins are always welcome, and reservations are recommended on weekends.',
 };

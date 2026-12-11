@@ -1,18 +1,32 @@
-import { dishes } from '../data/dishes';
-import { photoCredits } from '../data/photoCredits';
-import { useLang } from '../i18n/lang';
+import type { ReactNode } from 'react';
+import { dishes, type Dish } from '../data/dishes';
+import { photoCredits, type PhotoCredit } from '../data/photoCredits';
 import { labels } from '../i18n/labels';
+import { useLang } from '../i18n/lang';
 import { usePageTitle } from '../ui/usePageTitle';
 import menu from './Menu.module.css';
 import styles from './CreditsPage.module.css';
+
+const thumbs = import.meta.glob<string>('../assets/images/thumbs/*.webp', { eager: true, import: 'default' });
+const thumbFor = (photo: string) => thumbs[`../assets/images/thumbs/${photo}.webp`];
+
+/** Link when the URL passed the allowlist in photoCredits.ts, plain text otherwise. */
+const MaybeLink = ({ href, rel, children }: { href: string; rel?: string; children: ReactNode }) =>
+  href ? (
+    <a href={href} target="_blank" rel={rel ? `noreferrer ${rel}` : 'noreferrer'}>
+      {children}
+    </a>
+  ) : (
+    <>{children}</>
+  );
 
 /** /credits — attribution for Creative Commons photos. */
 export function CreditsPage() {
   const { lang } = useLang();
   usePageTitle('Photo Credits');
   const rows = photoCredits
-    .map((c) => ({ credit: c, dish: dishes.find((d) => (d.photo ?? d.id) === c.id) }))
-    .filter((r) => r.dish);
+    .map((credit) => ({ credit, dish: dishes.find((d) => (d.photo ?? d.id) === credit.id) }))
+    .filter((r): r is { credit: PhotoCredit; dish: Dish } => r.dish !== undefined);
 
   return (
     <div className={`container ${menu.page}`}>
@@ -22,24 +36,25 @@ export function CreditsPage() {
         <p>{labels.creditsChanges[lang]}</p>
       </header>
       <ul className={styles.list}>
-        {rows.map(({ credit, dish }) => (
-          <li key={credit.id} className={styles.item}>
-            {dish!.image && <img src={dish!.image} alt="" width={96} height={88} loading="lazy" />}
-            <div>
-              <p className={styles.name}>{dish!.name}</p>
-              <p>
-                {labels.photoBy[lang]} {credit.author} ·{' '}
-                <a href={credit.licenseUrl} target="_blank" rel="noreferrer license">
-                  {credit.license}
-                </a>{' '}
-                ·{' '}
-                <a href={credit.pageUrl} target="_blank" rel="noreferrer">
-                  {credit.file.replace(/^File:/, '')}
-                </a>
-              </p>
-            </div>
-          </li>
-        ))}
+        {rows.map(({ credit, dish }) => {
+          const thumb = thumbFor(credit.id);
+          return (
+            <li key={credit.id} className={styles.item}>
+              {thumb && <img src={thumb} alt="" width={96} height={88} loading="lazy" />}
+              <div>
+                <p className={styles.name}>{dish.name}</p>
+                <p>
+                  {labels.photoBy[lang]} {credit.author} ·{' '}
+                  <MaybeLink href={credit.licenseUrl} rel="license">
+                    {credit.license}
+                  </MaybeLink>{' '}
+                  ·{' '}
+                  <MaybeLink href={credit.pageUrl}>{credit.file.replace(/^File:/, '')}</MaybeLink>
+                </p>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

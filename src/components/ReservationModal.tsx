@@ -39,6 +39,8 @@ const addDays = (iso: string, days: number) => {
 };
 
 const MAX_DAYS_AHEAD = 90;
+/** Keeps the mailto: link short enough for every mail app (some truncate around 2,000 characters). */
+const NOTES_MAX = 500;
 
 /**
  * Current date and minute-of-day in the restaurant's time zone (Manila), not the visitor's,
@@ -103,7 +105,9 @@ function buildMailto(f: Form) {
     month: 'long',
     day: 'numeric',
   });
-  const subject = `Table reservation: ${f.guests} ${Number(f.guests) === 1 ? 'guest' : 'guests'}, ${when} at ${formatTime(f.time)}`;
+  // Number() normalises inputs like "04" or "1e1" that the number field accepts
+  const guests = Number(f.guests);
+  const subject = `Table reservation: ${guests} ${guests === 1 ? 'guest' : 'guests'}, ${when} at ${formatTime(f.time)}`;
   const body = [
     `Hello ${restaurant.name},`,
     '',
@@ -112,7 +116,7 @@ function buildMailto(f: Form) {
     `Name: ${f.name}`,
     `Date: ${when}`,
     `Time: ${formatTime(f.time)}`,
-    `Guests: ${f.guests}`,
+    `Guests: ${guests}`,
     ...(f.occasion ? [`Occasion: ${f.occasion}`] : []),
     `Phone: ${f.phone}`,
     `Email: ${f.email}`,
@@ -143,14 +147,18 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
-  const handleClose = () => {
-    onClose();
-    // reset after the close animation
-    setTimeout(() => {
+  // Start fresh each time the dialog opens (instead of a reset timer after closing, which could
+  // fire after a quick reopen). React's "adjust state when a prop changes" pattern.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
       setSentHref(null);
       setErrors({});
-    }, 300);
-  };
+    }
+  }
+
+  const handleClose = onClose;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -279,6 +287,7 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
           <div className={`${styles.field} ${styles.full}`}>
             <label htmlFor="res-notes">Notes (optional)</label>
             <textarea
+              maxLength={NOTES_MAX}
               {...field('notes')}
               placeholder="Allergies, high chair, seating preference…"
               onChange={(e) => set('notes', e.target.value)}

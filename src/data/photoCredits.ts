@@ -19,5 +19,25 @@ const found = import.meta.glob<PhotoCredit[]>('../../design/source-images/common
   import: 'default',
 });
 
-export const photoCredits: PhotoCredit[] = Object.values(found)[0] ?? [];
+/**
+ * credits.json is third-party metadata, so its links are only used if they point at the expected
+ * sites over https. Old http:// license links are upgraded; anything else is dropped (rendered as text).
+ */
+const TRUSTED_HOSTS = ['commons.wikimedia.org', 'creativecommons.org'];
+function safeUrl(raw: string): string {
+  try {
+    const url = new URL(raw);
+    if (url.protocol === 'http:') url.protocol = 'https:';
+    const trusted = TRUSTED_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`));
+    return url.protocol === 'https:' && trusted ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+export const photoCredits: PhotoCredit[] = (Object.values(found)[0] ?? []).map((c) => ({
+  ...c,
+  pageUrl: safeUrl(c.pageUrl),
+  licenseUrl: safeUrl(c.licenseUrl),
+}));
 export const creditFor = (photoId: string) => photoCredits.find((c) => c.id === photoId);

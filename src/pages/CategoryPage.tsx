@@ -2,7 +2,7 @@ import { Link, NavLink, useParams } from 'react-router';
 import { categories, getCategory } from '../data/categories';
 import { dishesIn, type Dish } from '../data/dishes';
 import { useLang } from '../i18n/lang';
-import { labels, moreOnDishName } from '../i18n/labels';
+import { labels } from '../i18n/labels';
 import { Arrow, ArrowButton } from '../components/Button';
 import { DishPhoto } from '../components/DishPhoto';
 import { useUI } from '../ui/UIContext';
@@ -22,8 +22,9 @@ function DishCard({ dish }: { dish: Dish }) {
       <h2 className={styles.cardName}>{dish.name}</h2>
       <p className={styles.cardSummary}>{dish.copy[lang].summary}</p>
       <div className={styles.cardMore}>
-        <ArrowButton onClick={() => openDish(dish)} aria-haspopup="dialog" aria-label={moreOnDishName(lang, dish.name)}>
+        <ArrowButton onClick={() => openDish(dish)} aria-haspopup="dialog">
           {labels.moreOnDish[lang]}
+          <span className="visually-hidden">: {dish.name}</span>
         </ArrowButton>
       </div>
     </li>
