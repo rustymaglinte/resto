@@ -22,8 +22,7 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--olive);
-  filter: brightness(1.35);
+  color: var(--accent-text);
 }
 .details address {
   font-style: normal;

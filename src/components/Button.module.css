@@ -37,9 +37,9 @@
   font-weight: 700;
 }
 .solid:hover {
-  background: var(--olive);
-  border-color: var(--olive);
-  color: var(--white);
+  background: var(--accent-text);
+  border-color: var(--accent-text);
+  color: var(--forest);
 }
 
 .arrowLink {

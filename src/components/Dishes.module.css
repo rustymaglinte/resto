@@ -65,7 +65,7 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
   text-decoration: none;
-  color: #c3cc52;
+  color: var(--accent-text);
 }
 .category:hover {
   text-decoration: underline;

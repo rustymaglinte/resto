@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ButtonLink } from './Button';
 import { LangToggle } from './LangToggle';
@@ -43,34 +43,31 @@ export function Navbar() {
     return () => io.disconnect();
   }, [onHome]);
 
-  // Lock page scroll and allow Esc while the mobile menu is open.
+  // While the mobile menu is open: lock page scroll, close on Esc, and make the page behind it
+  // inert so keyboard focus and screen readers stay inside the menu.
   useEffect(() => {
     if (!open) return;
+    const behind = [document.getElementById('main'), document.querySelector('footer')].filter(
+      (el): el is HTMLElement => !!el,
+    );
+    behind.forEach((el) => (el.inert = true));
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     window.addEventListener('keydown', onKey);
     return () => {
+      behind.forEach((el) => (el.inert = false));
       document.body.style.overflow = '';
       window.removeEventListener('keydown', onKey);
     };
   }, [open]);
 
+  // Links go through the router; ScrollManager handles scrolling to "/#section" (including repeat clicks).
   const close = () => setOpen(false);
-
-  // Already on the home page: just scroll to the section instead of re-navigating.
-  const onLinkClick = (e: MouseEvent, to: string) => {
-    close();
-    if (!onHome || !(to === '/' || to.startsWith('/#'))) return;
-    e.preventDefault();
-    const id = to === '/' ? 'home' : to.slice(2);
-    document.getElementById(id)?.scrollIntoView({ block: 'start' });
-    history.replaceState(history.state, '', to);
-  };
 
   return (
     <header className={[styles.nav, scrolled && styles.scrolled, open && styles.open].filter(Boolean).join(' ')}>
       <nav className={`container ${styles.inner}`} aria-label="Main" lang="en">
-        <Link to="/" className={styles.logo} onClick={(e) => onLinkClick(e, '/')}>
+        <Link to="/" className={styles.logo} onClick={close}>
           {restaurant.name}
         </Link>
 
@@ -94,7 +91,7 @@ export function Navbar() {
                 <Link
                   to={l.to}
                   aria-current={active === l.section ? 'true' : undefined}
-                  onClick={(e) => onLinkClick(e, l.to)}
+                  onClick={close}
                 >
                   {l.label}
                 </Link>

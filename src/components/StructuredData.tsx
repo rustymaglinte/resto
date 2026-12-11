@@ -1,5 +1,6 @@
 import { dishesIn } from '../data/dishes';
 import { categories } from '../data/categories';
+import { absoluteUrl, SITE_URL } from '../data/site';
 import { restaurant } from '../data/restaurant';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -15,7 +16,8 @@ export function StructuredData() {
     servesCuisine: 'Filipino',
     email: restaurant.email,
     telephone: restaurant.phone,
-    image: '/og-image.jpg',
+    url: `${SITE_URL}/`,
+    image: absoluteUrl('/og-image.jpg'),
     acceptsReservations: true,
     address: {
       '@type': 'PostalAddress',
@@ -31,11 +33,11 @@ export function StructuredData() {
     sameAs: Object.values(restaurant.social),
     hasMenu: {
       '@type': 'Menu',
-      url: '/menu',
+      url: absoluteUrl('/menu'),
       hasMenuSection: categories.map((c) => ({
         '@type': 'MenuSection',
         name: c.name.en,
-        url: `/menu/${c.id}`,
+        url: absoluteUrl(`/menu/${c.id}`),
         hasMenuItem: dishesIn(c.id).map((d) => ({ '@type': 'MenuItem', name: d.name, description: d.copy.en.summary })),
       })),
     },

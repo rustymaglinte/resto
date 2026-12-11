@@ -87,6 +87,15 @@ export const labels = {
   license: { fil: 'Lisensiya', en: 'License' },
   source: { fil: 'Pinagmulan', en: 'Source' },
   photoCredits: { fil: 'Pagkilala sa mga larawan', en: 'Photo credits' },
+
+  // Not found page
+  notFoundTitle: { fil: 'Hindi mahanap ang pahina', en: 'Page not found' },
+  notFoundBody: {
+    fil: 'Hindi namin mahanap ang pahinang iyan. Maaaring nailipat ito, o mali ang pagkakasulat ng link.',
+    en: 'We couldn’t find that page. It may have moved, or the link may be mistyped.',
+  },
+  backHome: { fil: 'Bumalik sa simula', en: 'Back to home' },
+  browseMenu: { fil: 'Tingnan ang menu', en: 'Browse the menu' },
 } satisfies Record<string, Record<Lang, string>>;
 
 /** "5 dishes" / "5 putahe" */

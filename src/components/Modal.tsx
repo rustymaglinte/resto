@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import styles from './Modal.module.css';
 import { labels, useLang } from '../i18n/LanguageContext';
 
@@ -15,6 +15,8 @@ type Props = {
 export function Modal({ open, onClose, title, children, className, lang }: Props) {
   const { lang: uiLang } = useLang();
   const ref = useRef<HTMLDialogElement>(null);
+  // Unique per dialog: several dialogs are mounted at once, so a fixed id would label them all the same.
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -34,7 +36,7 @@ export function Modal({ open, onClose, title, children, className, lang }: Props
     <dialog
       ref={ref}
       className={[styles.dialog, className].filter(Boolean).join(' ')}
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
       lang={lang}
       onClose={onClose}
       onClick={(e) => {
@@ -42,7 +44,7 @@ export function Modal({ open, onClose, title, children, className, lang }: Props
       }}
     >
       <div className={styles.header}>
-        <h2 id="modal-title" className={styles.title}>
+        <h2 id={titleId} className={styles.title}>
           {title}
         </h2>
         <button type="button" className={styles.close} onClick={onClose} aria-label={labels.close[uiLang]}>

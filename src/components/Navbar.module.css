@@ -3,16 +3,28 @@
   inset: 0 0 auto;
   z-index: 50;
   height: var(--nav-top-h, var(--nav-h));
-  transition:
-    background-color 0.35s var(--ease),
-    box-shadow 0.35s var(--ease),
-    height 0.35s var(--ease);
+  transition: height 0.35s var(--ease);
 }
-.scrolled {
-  --nav-top-h: var(--nav-h);
+/*
+ * The scrolled bar's background lives on a pseudo-element. Putting backdrop-filter on .nav itself
+ * would make .nav the containing block for the fixed full-screen mobile menu, shrinking it to the bar.
+ */
+.nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: rgba(49, 68, 7, 0.94);
   backdrop-filter: blur(8px);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  transition: opacity 0.35s var(--ease);
+}
+.scrolled {
+  --nav-top-h: var(--nav-h);
+}
+.scrolled::before {
+  opacity: 1;
 }
 
 .inner {

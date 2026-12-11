@@ -7,6 +7,8 @@ export const restaurant = {
   name: 'Lutong Bahay',
   tagline: 'Deliciously prepared, home-cooked food.',
   email: 'hello@lutongbahay.com',
+  /** Opening hours and reservation slots are in the restaurant's local time. */
+  timeZone: 'Asia/Manila',
 
   // PLACEHOLDER
   phone: '+63 2 8123 4567',

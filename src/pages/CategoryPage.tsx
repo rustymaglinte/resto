@@ -1,4 +1,4 @@
-import { Link, NavLink, Navigate, useParams } from 'react-router';
+import { Link, NavLink, useParams } from 'react-router';
 import { categories, getCategory } from '../data/categories';
 import { dishesIn, type Dish } from '../data/dishes';
 import { labels, moreOnDishName, useLang } from '../i18n/LanguageContext';
@@ -7,6 +7,7 @@ import { DishPhoto } from '../components/DishPhoto';
 import { useUI } from '../ui/UIContext';
 import { usePageTitle } from '../ui/usePageTitle';
 import styles from './Menu.module.css';
+import { NotFoundPage } from './NotFoundPage';
 
 function DishCard({ dish }: { dish: Dish }) {
   const { lang } = useLang();
@@ -33,9 +34,9 @@ export function CategoryPage() {
   const { category: slug } = useParams();
   const { lang } = useLang();
   const category = getCategory(slug);
-  usePageTitle(category ? `${category.name.en} Menu` : 'Menu');
+  usePageTitle(category ? `${category.name.en} Menu` : 'Page not found');
 
-  if (!category) return <Navigate to="/menu" replace />;
+  if (!category) return <NotFoundPage />;
 
   // Signature dish first, then the rest in menu order.
   const items = [...dishesIn(category.id)].sort((a, b) => Number(!!b.signature) - Number(!!a.signature));

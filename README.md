@@ -18,6 +18,7 @@ All text and restaurant details live in `src/data/`, so you never need to touch 
 
 | File | What's in it |
 | --- | --- |
+| `src/data/site.ts` | **The live site's URL** (placeholder `https://lutongbahay.com`), used for social previews, canonical links and search data |
 | `src/data/restaurant.ts` | Name, email, **phone, address, opening hours, social links** (placeholders, marked `PLACEHOLDER`) |
 | `src/data/dishes.ts` | All dishes: name, category, `signature` flag, and a `fil` + `en` copy of each summary, story, ingredients and "best enjoyed with" |
 | `src/data/categories.ts` | Menu categories (order, names and intros in both languages); the id is the URL, e.g. `/menu/seafood` |
@@ -46,6 +47,10 @@ Opening hours drive the footer, the Location section, search-engine data **and**
 | `/credits` | Photo credits for Creative Commons images |
 
 To add a dish: add an entry to `src/data/dishes.ts` with its `category`, and put its photo at `src/assets/images/dishes/<id>.webp` (photos are matched by id automatically; dishes without a photo show a placeholder). Keep exactly one `signature: true` per category.
+
+## Security headers and caching
+
+`public/_headers` sets the Content-Security-Policy, frame protection, referrer policy and HSTS for every page, and lets browsers cache the build's fingerprinted `/assets/*` files for a year. If you add a new third-party service (analytics, a booking widget, another map provider), add its domain to the CSP there or the browser will block it.
 
 ## How it works
 

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { formatTime, restaurant } from '../data/restaurant';
 import { Button } from './Button';
 import { Modal } from './Modal';
@@ -31,6 +31,34 @@ const parseDate = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
+const addDays = (iso: string, days: number) => {
+  const d = parseDate(iso);
+  d.setDate(d.getDate() + days);
+  return toISODate(d);
+};
+
+const MAX_DAYS_AHEAD = 90;
+
+/**
+ * Current date and minute-of-day in the restaurant's time zone (Manila), not the visitor's,
+ * so guests booking from abroad see the right "today" and the right remaining slots.
+ */
+function restaurantNow(): { date: string; minutes: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: restaurant.timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(new Date())
+      .map((p) => [p.type, p.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
 
 /** 30-minute reservation slots for a given date, respecting opening hours and last seating. */
 function slotsFor(iso: string): string[] {
@@ -40,11 +68,9 @@ function slotsFor(iso: string): string[] {
   const slots: string[] = [];
   const last = toMinutes(hours.close) - restaurant.lastSeatingMinutes;
   let t = toMinutes(hours.open);
-  // Today: only future slots (with a 1h buffer).
-  if (iso === toISODate(new Date())) {
-    const now = new Date();
-    t = Math.max(t, Math.ceil((now.getHours() * 60 + now.getMinutes() + 60) / 30) * 30);
-  }
+  // Today (Manila time): only future slots, with a 1h buffer.
+  const now = restaurantNow();
+  if (iso === now.date) t = Math.max(t, Math.ceil((now.minutes + 60) / 30) * 30);
   for (; t <= last; t += 30) slots.push(fromMinutes(t));
   return slots;
 }
@@ -54,11 +80,16 @@ function validate(f: Form): Errors {
   if (f.name.trim().length < 2) e.name = 'Please enter your name.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) e.email = 'Please enter a valid email address.';
   if (f.phone.replace(/[^\d]/g, '').length < 7) e.phone = 'Please enter a phone number we can reach you on.';
+  const today = restaurantNow().date;
   if (!f.date) e.date = 'Please choose a date.';
-  else if (f.date < toISODate(new Date())) e.date = 'Please choose a date from today onwards.';
+  else if (f.date < today) e.date = 'Please choose a date from today onwards.';
+  else if (f.date > addDays(today, MAX_DAYS_AHEAD))
+    e.date = `We take reservations up to ${MAX_DAYS_AHEAD} days ahead. Please pick an earlier date.`;
   else if (!restaurant.hours[parseDate(f.date).getDay()]) e.date = 'We are closed on that day. Please pick another date.';
   else if (slotsFor(f.date).length === 0) e.date = 'No more tables today. Please pick another date.';
   if (!e.date && !f.time) e.time = 'Please choose a time.';
+  // Re-check at submit: a slot can expire while the form is open.
+  else if (!e.date && !slotsFor(f.date).includes(f.time)) e.time = 'That time is no longer available. Please choose another.';
   const g = Number(f.guests);
   if (!Number.isInteger(g) || g < 1 || g > 20) e.guests = 'Party size must be between 1 and 20.';
   return e;
@@ -97,9 +128,10 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
   const [sentHref, setSentHref] = useState<string | null>(null);
   const { lang } = useLang();
 
-  const today = toISODate(new Date());
-  const maxDate = toISODate(new Date(Date.now() + 90 * 864e5));
-  const slots = useMemo(() => slotsFor(form.date), [form.date]);
+  const today = restaurantNow().date;
+  const maxDate = addDays(today, MAX_DAYS_AHEAD);
+  // Recomputed every render (cheap) so today's list drops slots that have passed.
+  const slots = slotsFor(form.date);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((f) => {
@@ -215,7 +247,7 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
                 </option>
               ))}
             </select>
-            {err('time')}
+            {err('time') || <span className={styles.hint}>Philippine time (PHT)</span>}
           </div>
 
           <div className={styles.field}>

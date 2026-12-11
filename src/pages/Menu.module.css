@@ -16,7 +16,7 @@
   gap: 0.5rem;
   width: fit-content;
   font-size: 0.95rem;
-  color: var(--text-muted);
+  color: var(--text);
   text-decoration: none;
 }
 .crumb:hover {
@@ -81,7 +81,7 @@
   gap: 1rem;
   margin-top: -0.4rem;
   font-size: 0.95rem;
-  color: var(--text-muted);
+  color: var(--text);
 }
 .tileMeta svg {
   transition: transform 0.25s var(--ease);
@@ -177,8 +177,8 @@
   z-index: 1;
   padding: 0.25rem 0.7rem;
   border-radius: 999px;
-  background: var(--olive);
-  color: var(--white);
+  background: var(--accent-text);
+  color: var(--forest);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.12em;

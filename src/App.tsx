@@ -10,6 +10,7 @@ import { StructuredData } from './components/StructuredData';
 import { labels, useLang } from './i18n/LanguageContext';
 import { UIContext, type UIActions } from './ui/UIContext';
 import { ScrollManager } from './ui/ScrollManager';
+import { CanonicalUrl } from './ui/CanonicalUrl';
 
 /** Shared page shell: navbar, footer and the site-wide dialogs. Pages render in <Outlet />. */
 export default function Layout() {
@@ -33,6 +34,7 @@ export default function Layout() {
   return (
     <UIContext.Provider value={actions}>
       <ScrollManager />
+      <CanonicalUrl />
       <a href="#main" className="skip-link" lang={lang}>
         {labels.skipToContent[lang]}
       </a>

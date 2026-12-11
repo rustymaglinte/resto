@@ -25,7 +25,7 @@ export function MenuPage() {
           return (
             <li key={c.id}>
               <Link to={`/menu/${c.id}`} className={styles.tile}>
-                <div className={styles.tileMedia}>{cover && <DishPhoto dish={cover} />}</div>
+                <div className={styles.tileMedia}>{cover && <DishPhoto dish={cover} decorative />}</div>
                 <h2 className={styles.tileName}>{c.name[lang]}</h2>
                 <span className={styles.tileMeta}>
                   {dishCount(lang, items.length)}

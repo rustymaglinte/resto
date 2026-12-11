@@ -7,7 +7,8 @@
 
   --white: #ffffff;
   --text: rgba(255, 255, 255, 0.86);
-  --text-muted: rgba(255, 255, 255, 0.7);
+  --text-muted: rgba(255, 255, 255, 0.7); /* only on --forest (6.2:1); fails AA on --green */
+  --accent-text: #e0e69a; /* small accent text: 4.6:1 on --green, 8.1:1 on --forest */
   --line: rgba(255, 255, 255, 0.18);
 
   /* Type */

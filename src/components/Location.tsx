@@ -50,7 +50,7 @@ export function Location() {
           title={`Map showing ${restaurant.name}`}
           src={`https://www.google.com/maps?q=${mapQuery}&output=embed`}
           loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
+          referrerPolicy="strict-origin-when-cross-origin"
         />
       </div>
       <p className={styles.directions}>
