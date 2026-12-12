@@ -8,10 +8,13 @@
     "dev": "node --env-file-if-exists=.env --watch src/index.ts",
     "start": "node src/index.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --env-file-if-exists=.env src/db/migrate.ts"
+    "db:migrate": "node --env-file-if-exists=.env src/db/migrate.ts",
+    "owner:create": "node --env-file-if-exists=.env src/cli/owner.ts create",
+    "owner:reset-password": "node --env-file-if-exists=.env src/cli/owner.ts reset-password"
   },
   "dependencies": {
     "@lutong-bahay/shared": "*",
+    "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
     "pg": "^8.23.1",

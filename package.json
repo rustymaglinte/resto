@@ -25,7 +25,9 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:db": "TEST_DB=1 vitest run --project api",
-    "check": "tsc -b && eslint . && vitest run"
+    "check": "tsc -b && eslint . && vitest run",
+    "owner:create": "npm run owner:create -w @lutong-bahay/api",
+    "owner:reset-password": "npm run owner:reset-password -w @lutong-bahay/api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

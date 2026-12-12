@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { createApp } from './app.ts';
+import { offlineApp } from './test/helpers.ts';
 
-const appWith = (checkDb: () => Promise<void>) => createApp({ checkDb });
+const appWith = offlineApp;
 
 describe('GET /api/health', () => {
   it('reports ok when the database answers', async () => {

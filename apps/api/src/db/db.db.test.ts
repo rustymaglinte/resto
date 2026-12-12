@@ -1,13 +1,11 @@
 // Runs against a real Postgres: `npm run db:up`, then `npm run test:db`.
 import { afterAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../app.ts';
-import { createDb, pingDb } from './client.ts';
+import { dbApp } from '../test/helpers.ts';
 import { runMigrations } from './migrate.ts';
 
-const url = process.env.TEST_DATABASE_URL ?? 'postgres://lutong:lutong@localhost:5433/lutong_bahay_test';
-const { db, pool } = createDb(url);
-afterAll(() => pool.end());
+const { app, db, close } = dbApp();
+afterAll(close);
 
 describe('database', () => {
   it('applies migrations, twice without error', async () => {
@@ -16,7 +14,7 @@ describe('database', () => {
   });
 
   it('serves a healthy /api/health', async () => {
-    const res = await request(createApp({ checkDb: () => pingDb(db) })).get('/api/health');
+    const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
     expect(res.body.db).toBe('ok');
   });

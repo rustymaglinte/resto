@@ -1,10 +1,12 @@
 import { createApp } from './app.ts';
+import { createAuth } from './auth/auth.ts';
 import { createDb, pingDb } from './db/client.ts';
 import { loadEnv } from './env.ts';
 
 const env = loadEnv();
 const { db, pool } = createDb(env.DATABASE_URL);
-const app = createApp({ checkDb: () => pingDb(db) });
+const auth = createAuth({ db, env });
+const app = createApp({ checkDb: () => pingDb(db), auth, db, siteUrl: env.BETTER_AUTH_URL });
 
 const server = app.listen(env.PORT, () => {
   console.log(`[api] listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);

@@ -27,6 +27,11 @@ const router = createBrowserRouter([
       { path: '*', element: <NotFoundPage /> },
     ],
   },
+  // Admin area: its own layout (no public navbar/footer), downloaded only when visited.
+  {
+    path: '/admin/*',
+    lazy: async () => ({ Component: (await import('./admin/AdminApp')).AdminApp }),
+  },
 ]);
 
 createRoot(document.getElementById('root')!).render(

@@ -10,6 +10,7 @@ Requires Node 26 or later (see `.nvmrc`) and Docker (for the local database).
 npm install
 npm run db:up      # start Postgres in Docker (first time: also creates the test database)
 npm run db:migrate # apply database migrations
+npm run owner:create # once: create the owner account for /admin (asks for name, email, password)
 npm run dev        # site on http://localhost:5173, API on :3000 (the site forwards /api to it)
 npm run build      # type-check and build for production
 npm run preview    # serve the production build locally
@@ -55,6 +56,7 @@ Opening hours drive the footer, the Location section, search-engine data **and**
 | `/menu` | Category tiles |
 | `/menu/<category>` | That category's dishes, with tabs to switch category |
 | `/credits` | Photo credits for Creative Commons images |
+| `/admin` | Admin area (sign-in required, English only, hidden from search engines) |
 
 To add a dish: add an entry to its category file in `apps/web/src/data/dishes/`, and put its photo at `apps/web/src/assets/images/dishes/<id>.webp` (photos are matched by id automatically; dishes without a photo show a placeholder). Keep exactly one `signature: true` per category; `npm test` checks this (and that every dish has a photo).
 
@@ -73,6 +75,8 @@ To add a dish: add an entry to its category file in `apps/web/src/data/dishes/`,
 | Endpoint | |
 | --- | --- |
 | `GET /api/health` | `200 {"status":"ok","db":"ok"}`, or `503` when the database is unreachable |
+| `/api/auth/*` | Better Auth: sign in/out, session, change own password. Sign-up and its built-in admin endpoints are disabled |
+| `/api/staff` | Owner only: list accounts, add staff, disable/enable, reset passwords (see `apps/api/src/routes/staff.ts`) |
 
 Environment variables (an optional `apps/api/.env` is read in development):
 
@@ -81,8 +85,21 @@ Environment variables (an optional `apps/api/.env` is read in development):
 | `DATABASE_URL` | the Docker database (dev only) | **required** when `NODE_ENV=production` |
 | `PORT` | `3000` | |
 | `NODE_ENV` | `development` | `production` on Railway |
+| `BETTER_AUTH_URL` | `http://localhost:5173` (dev only) | **required** in production: the public site URL, e.g. `https://lutongbahay.com` |
+| `BETTER_AUTH_SECRET` | a fixed dev value | **required** in production: 32+ random characters (`openssl rand -base64 32`). Changing it signs everyone out |
 
 The database schema is in `apps/api/src/db/schema.ts`; migrations are generated into `apps/api/drizzle/` and committed. Never edit a migration that has already been applied anywhere; generate a new one.
+
+## Admin accounts
+
+Two roles (`packages/shared/src/roles.ts`):
+
+- **Owner**: the restaurant owner. There is exactly one; the database refuses a second. Manages staff accounts under *Admin → Staff*.
+- **Staff**: everyday admin work. Cannot see or change accounts.
+
+Nobody can sign up. The owner account is created on the server with `npm run owner:create`; staff accounts are created by the owner, who shares a temporary password that staff change under *My account*. Accounts are never deleted, only disabled (which signs them out at once), so records like orders always keep their author.
+
+If the owner forgets their password, reset it on the server with `npm run owner:reset-password` (on Railway: `railway ssh`, then run it there). Sign-in is limited to 5 attempts per minute.
 
 ## Security headers and caching
 
@@ -110,12 +127,16 @@ apps/web/                    the React site (Vite)
     assets/images/           optimized WebP images (generated, do not hand-edit)
       hero/ story/ dishes/
     components/              one component plus its CSS module per section
+    admin/                   the admin area (/admin), loaded only when visited
     data/                    all editable content (except restaurant details)
     hooks/useReveal.ts       scroll-in animation
     styles/                  tokens.css (palette, type, spacing) and global.css
   cloudflare.config.ts       Cloudflare Worker config (static assets, SPA fallback)
 apps/api/                    the Express API (runs TypeScript directly on Node)
   src/app.ts                 builds the app (routes, error handling); src/index.ts starts it
+  src/auth/                  Better Auth setup, roles, sign-in guards, account helpers
+  src/cli/owner.ts           owner:create / owner:reset-password commands
+  src/routes/                API routes (health, staff)
   src/db/                    schema, connection, migration runner
   drizzle/                   generated SQL migrations (commit these)
 docker-compose.yml           local Postgres
