@@ -11,18 +11,21 @@ export async function runMigrations(db: Db): Promise<void> {
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
 }
 
-/** Migrations, then reference data (new dishes from the starting menu). What every environment runs before serving. */
-export async function prepareDatabase(db: Db): Promise<{ newDishes: number }> {
+/** Migrations, then the starting menu (new dishes, missing dish text). What every environment runs before serving. */
+export async function prepareDatabase(db: Db): Promise<{ added: number; filled: number }> {
   await runMigrations(db);
-  return { newDishes: await seedMenu(db) };
+  return seedMenu(db);
 }
+
+/** "; added 2 new dishes; filled in text for 37 dishes" or "". */
+export const describeSeed = ({ added, filled }: { added: number; filled: number }) =>
+  (added ? `; added ${added} new dishes to the menu` : '') + (filled ? `; filled in website text for ${filled} dishes` : '');
 
 // `npm run db:migrate`
 if (import.meta.main) {
   const { db, pool } = createDb(loadEnv().DATABASE_URL);
   try {
-    const { newDishes } = await prepareDatabase(db);
-    console.log(`[db] migrations up to date${newDishes ? `; added ${newDishes} new dishes to the menu` : ''}`);
+    console.log(`[db] migrations up to date${describeSeed(await prepareDatabase(db))}`);
   } finally {
     await pool.end();
   }

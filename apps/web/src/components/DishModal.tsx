@@ -19,7 +19,7 @@ export function DishModal({ dish, onClose, onReserve }: Props) {
           <figure className={styles.hero}>
             <DishPhoto dish={dish} eager />
           </figure>
-          <DishPrice dishId={dish.id} />
+          <DishPrice dish={dish} />
           <p>{copy.summary}</p>
           {copy.story.map((text, idx) => (
             <p key={idx}>{text}</p>

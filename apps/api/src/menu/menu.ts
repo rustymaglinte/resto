@@ -1,31 +1,69 @@
-import { asc, eq } from 'drizzle-orm';
-import { MENU_SEED } from '@lutong-bahay/shared/menu';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import type { AdminDish, AdminMenuItem, PublicDish } from '@lutong-bahay/shared/api';
+import type { CategoryId } from '@lutong-bahay/shared/categories';
+import { dishSlug, MENU_SEED, type DishCopyByLang } from '@lutong-bahay/shared/menu';
 import { audit } from '../audit.ts';
-import type { AdminMenuItem } from '@lutong-bahay/shared/api';
-import type { Db } from '../db/client.ts';
+import type { Db, Tx } from '../db/client.ts';
 import { menuItem } from '../db/schema.ts';
+import { refuse, type Refusal } from '../result.ts';
 
 export type MenuItemRow = typeof menuItem.$inferSelect;
 
+// ─── Starting menu ─────────────────────────────────────────────────────────────────────────
+
 /**
- * Adds dishes from the shared starting menu that aren't in the database yet. Never changes existing
- * rows, so prices set in Admin → Menu are kept. Safe to run on every startup.
+ * Applies the starting menu (packages/shared/src/menu/): adds dishes that aren't in the database yet,
+ * and gives existing dishes that have no website text yet their starting text and photo. Never changes
+ * anything that's already set, so edits made in Admin → Menu are kept. Safe to run on every startup.
  */
-export async function seedMenu(db: Db): Promise<number> {
+export async function seedMenu(db: Db): Promise<{ added: number; filled: number }> {
   const rows = MENU_SEED.map((m, i) => ({
     id: m.id,
     name: m.name,
     category: m.category,
     priceCentavos: m.price * 100,
     sortOrder: i,
+    photo: m.photo ?? m.id,
+    copy: { en: m.copy.en, fil: m.copy.fil } satisfies DishCopyByLang,
   }));
-  const inserted = await db.insert(menuItem).values(rows).onConflictDoNothing().returning({ id: menuItem.id });
-  return inserted.length;
+  const added = await db.insert(menuItem).values(rows).onConflictDoNothing().returning({ id: menuItem.id });
+  const addedIds = new Set(added.map((r) => r.id));
+
+  // Content for dishes that existed before dishes had content (e.g. seeded with a price only).
+  let filled = 0;
+  for (const row of rows) {
+    if (addedIds.has(row.id)) continue;
+    const [updated] = await db
+      .update(menuItem)
+      .set({ copy: row.copy, photo: sql`coalesce(${menuItem.photo}, ${row.photo})` })
+      .where(and(eq(menuItem.id, row.id), isNull(menuItem.copy)))
+      .returning({ id: menuItem.id });
+    if (updated) filled++;
+  }
+
+  // Signature dishes from the starting menu, only in categories that don't have one yet.
+  for (const m of MENU_SEED.filter((d) => d.signature)) {
+    await db.execute(sql`
+      update ${menuItem} set signature = true
+       where ${menuItem.id} = ${m.id}
+         and not exists (select 1 from ${menuItem} other where other.category = ${m.category} and other.signature)`);
+  }
+  return { added: added.length, filled };
 }
+
+// ─── Reading ───────────────────────────────────────────────────────────────────────────────
 
 export function listMenu(db: Db) {
   return db.select().from(menuItem).orderBy(asc(menuItem.sortOrder), asc(menuItem.name));
 }
+
+export async function findDish(db: Db, id: string) {
+  const [row] = await db.select().from(menuItem).where(eq(menuItem.id, id));
+  return row;
+}
+
+const hasFilipino = (copy: DishCopyByLang | null) =>
+  !!copy?.fil && Object.values(copy.fil).some((v) => (Array.isArray(v) ? v.length > 0 : !!v?.trim()));
 
 export const menuView = (m: MenuItemRow): AdminMenuItem => ({
   id: m.id,
@@ -34,23 +72,92 @@ export const menuView = (m: MenuItemRow): AdminMenuItem => ({
   priceCentavos: m.priceCentavos,
   available: m.available,
   active: m.active,
+  showOnWebsite: m.showOnWebsite,
+  signature: m.signature,
+  photo: m.photo,
+  hasCopy: !!m.copy,
+  hasFilipino: hasFilipino(m.copy),
 });
 
-export interface MenuChanges {
-  priceCentavos?: number;
-  available?: boolean;
-  active?: boolean;
+export const dishView = (m: MenuItemRow): AdminDish => ({ ...menuView(m), copy: m.copy });
+
+/** What the website lists: dishes on the menu, shown on the website, with text written. */
+export async function publicMenu(db: Db): Promise<PublicDish[]> {
+  const rows = await listMenu(db);
+  return rows
+    .filter((m): m is MenuItemRow & { copy: DishCopyByLang } => m.active && m.showOnWebsite && !!m.copy)
+    .map((m) => ({
+      id: m.id,
+      name: m.name,
+      category: m.category as CategoryId,
+      signature: m.signature,
+      priceCentavos: m.priceCentavos,
+      available: m.available,
+      photo: m.photo,
+      copy: m.copy,
+    }));
 }
 
+// ─── Changing ──────────────────────────────────────────────────────────────────────────────
+
+export interface DishFields {
+  name: string;
+  category: CategoryId;
+  priceCentavos: number;
+  showOnWebsite: boolean;
+  signature: boolean;
+  copy: DishCopyByLang;
+}
+
+/** Makes `id` the only signature dish of `category` (the old one stops being featured). */
+async function claimSignature(tx: Tx, category: string, id: string) {
+  await tx
+    .update(menuItem)
+    .set({ signature: false })
+    .where(and(eq(menuItem.category, category), eq(menuItem.signature, true), ne(menuItem.id, id)));
+}
+
+/** A free id for a new dish, from its name: "sinigang-na-hipon", then "-2", "-3", … if taken. */
+async function freeId(tx: Tx, name: string): Promise<string> {
+  const base = dishSlug(name);
+  const taken = new Set(
+    (await tx.select({ id: menuItem.id }).from(menuItem).where(sql`${menuItem.id} = ${base} or ${menuItem.id} like ${base + '-%'}`)).map(
+      (r) => r.id,
+    ),
+  );
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
+}
+
+/** Adds a dish (owner). It goes last in the menu order and has no photo until one is added. */
+export async function createDish(db: Db, fields: DishFields, actorId: string): Promise<MenuItemRow> {
+  return db.transaction(async (tx) => {
+    const id = await freeId(tx, fields.name);
+    const [{ next }] = await tx.select({ next: sql<number>`coalesce(max(${menuItem.sortOrder}), -1)::int + 1` }).from(menuItem);
+    if (fields.signature) await claimSignature(tx, fields.category, id);
+    const [row] = await tx
+      .insert(menuItem)
+      .values({ id, ...fields, sortOrder: next, photo: null })
+      .returning();
+    await audit(tx, { actorId, action: 'menu.create', entityType: 'menu_item', entityId: id, details: { ...fields } });
+    return row;
+  });
+}
+
+export type MenuChanges = Partial<DishFields & { available: boolean; active: boolean }>;
+
 /** Updates a dish and records what changed (before → after) in the audit log. */
-export async function updateMenuItem(db: Db, id: string, changes: MenuChanges, actorId: string) {
+export async function updateMenuItem(db: Db, id: string, changes: MenuChanges, actorId: string): Promise<MenuItemRow | Refusal> {
   return db.transaction(async (tx) => {
     const [before] = await tx.select().from(menuItem).where(eq(menuItem.id, id)).for('update');
-    if (!before) return undefined;
+    if (!before) return refuse(404, 'Dish not found.');
+    const category = changes.category ?? before.category;
+    const signature = changes.signature ?? before.signature;
+    if (signature && (changes.signature || changes.category)) await claimSignature(tx, category, id);
     const [after] = await tx.update(menuItem).set(changes).where(eq(menuItem.id, id)).returning();
     const diff: Record<string, { from: unknown; to: unknown }> = {};
     for (const key of Object.keys(changes) as (keyof MenuChanges)[]) {
-      if (before[key] !== after[key]) diff[key] = { from: before[key], to: after[key] };
+      if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) diff[key] = { from: before[key], to: after[key] };
     }
     if (Object.keys(diff).length) await audit(tx, { actorId, action: 'menu.update', entityType: 'menu_item', entityId: id, details: diff });
     return after;

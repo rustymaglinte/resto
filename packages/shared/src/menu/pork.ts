@@ -1,7 +1,7 @@
-import type { DishData } from './types';
+import type { DishSeed } from './types.ts';
 
-/** pork dishes. Exactly one may have `signature: true` (shown on the home page). */
-export const pork: DishData[] = [
+/** pork dishes. Starting content; at most one may have `signature: true` (shown on the home page). */
+export const pork: DishSeed[] = [
   {
     id: 'adobo',
     name: 'Classic Adobo',

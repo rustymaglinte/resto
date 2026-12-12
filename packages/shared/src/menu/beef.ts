@@ -1,7 +1,7 @@
-import type { DishData } from './types';
+import type { DishSeed } from './types.ts';
 
-/** beef dishes. Exactly one may have `signature: true` (shown on the home page). */
-export const beef: DishData[] = [
+/** beef dishes. Starting content; at most one may have `signature: true` (shown on the home page). */
+export const beef: DishSeed[] = [
   {
     id: 'beef-bulalo',
     name: 'Beef Bulalo',

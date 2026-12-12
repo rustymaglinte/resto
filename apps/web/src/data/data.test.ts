@@ -1,40 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { categories } from './categories';
-import { dishes, menuProblems } from './dishes';
-import { photoCredits } from './photoCredits';
+import type { PublicDish } from '@lutong-bahay/shared/api';
 import { MENU_SEED } from '@lutong-bahay/shared/menu';
+import { categories } from './categories';
+import { toDish } from './dishes';
+import { photoCredits } from './photoCredits';
 
-describe('menu data', () => {
-  it('follows the menu rules (one signature per category, unique ids, photos)', () => {
-    expect(menuProblems()).toEqual([]);
-  });
-
-  it('has every category represented', () => {
-    for (const c of categories) expect(dishes.some((d) => d.category === c.id)).toBe(true);
-  });
-
-  it('has complete copy in both languages', () => {
-    for (const d of dishes) {
+describe('categories', () => {
+  it('have a name and intro in both languages', () => {
+    for (const c of categories) {
       for (const lang of ['en', 'fil'] as const) {
-        const c = d.copy[lang];
-        expect(c.summary.length, `${d.id} ${lang} summary`).toBeGreaterThan(40);
-        expect(c.story.length, `${d.id} ${lang} story`).toBeGreaterThan(0);
-        expect(c.ingredients.length, `${d.id} ${lang} ingredients`).toBeGreaterThan(2);
-        expect(c.pairsWith, `${d.id} ${lang} pairsWith`).not.toBe('');
-        expect(c.alt, `${d.id} ${lang} alt`).not.toBe('');
+        expect(c.name[lang], `${c.id} ${lang} name`).not.toBe('');
+        expect(c.intro[lang].length, `${c.id} ${lang} intro`).toBeGreaterThan(20);
       }
     }
   });
 });
 
-describe('menu prices', () => {
-  it('lists every dish in the shared starting menu, with the same category', () => {
-    const seed = new Map(MENU_SEED.map((m) => [m.id, m]));
-    for (const d of dishes) {
-      expect(seed.get(d.id), `${d.id} is missing from packages/shared/src/menu.ts`).toBeDefined();
-      expect(seed.get(d.id)?.category, d.id).toBe(d.category);
+describe('starting menu, as the site renders it', () => {
+  // Dish content is checked in packages/shared/src/menu/menu.test.ts; here: the parts that live in this app.
+  const rendered = MENU_SEED.map((m) =>
+    toDish({ ...m, signature: !!m.signature, photo: m.photo ?? m.id, priceCentavos: m.price * 100, available: true } satisfies PublicDish),
+  );
+
+  it('has a photo file for every dish', () => {
+    for (const d of rendered) expect(d.image, `no photo at src/assets/images/dishes/${d.photo}.webp`).toBeDefined();
+  });
+
+  it('has photo descriptions in both languages (own, or from the photo credit)', () => {
+    for (const d of rendered) {
+      for (const lang of ['en', 'fil'] as const) expect(d.copy[lang].alt, `${d.id} ${lang} alt`).not.toBe(d.name);
     }
-    expect(MENU_SEED.length).toBe(dishes.length);
   });
 });
 

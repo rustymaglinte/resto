@@ -39,6 +39,10 @@ export const labels = {
   categoriesNav: { fil: 'Mga kategorya ng menu', en: 'Menu categories' },
   signature: { fil: 'Pinakapaborito', en: 'Signature' },
   soldOut: { fil: 'Ubos na ngayong araw', en: 'Sold out today' },
+  menuLoading: { fil: 'Kinukuha ang menu…', en: 'Loading the menu…' },
+  menuError: { fil: 'Hindi namin maipakita ang menu ngayon.', en: 'We couldn’t load the menu right now.' },
+  tryAgain: { fil: 'Subukang muli', en: 'Try again' },
+  noDishesYet: { fil: 'Wala pang putahe rito sa ngayon.', en: 'No dishes here yet.' },
   photoComingSoon: { fil: 'Darating ang larawan', en: 'Photo coming soon' },
 
   // Photo credits page

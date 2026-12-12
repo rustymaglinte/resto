@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { dishes, type Dish } from '../data/dishes';
 import { photoCredits, type PhotoCredit } from '../data/photoCredits';
 import { labels } from '../i18n/labels';
 import { useLang } from '../i18n/lang';
+import { useMenu } from '../ui/menu';
 import { usePageTitle } from '../ui/usePageTitle';
 import menu from './Menu.module.css';
 import styles from './CreditsPage.module.css';
@@ -24,9 +24,12 @@ const MaybeLink = ({ href, rel, children }: { href: string; rel?: string; childr
 export function CreditsPage() {
   const { lang } = useLang();
   usePageTitle('Photo Credits');
-  const rows = photoCredits
-    .map((credit) => ({ credit, dish: dishes.find((d) => (d.photo ?? d.id) === credit.id) }))
-    .filter((r): r is { credit: PhotoCredit; dish: Dish } => r.dish !== undefined);
+  const { dishes } = useMenu();
+  // Every credited photo is listed, whether or not the menu has loaded (the licenses require it);
+  // the dish name comes from the menu when available, else from the photo's id.
+  const nameFor = (credit: PhotoCredit) =>
+    dishes.find((d) => d.photo === credit.id)?.name ?? credit.id.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const rows = photoCredits.map((credit) => ({ credit, dish: { name: nameFor(credit) } }));
 
   return (
     <div className={`container ${menu.page}`}>

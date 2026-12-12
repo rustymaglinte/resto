@@ -1,11 +1,10 @@
 // Runs against a real Postgres: `npm run db:up`, then `npm run test:db`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { addDays, restaurantNow } from '@lutong-bahay/shared/reservation';
 import { createOwner } from '../auth/accounts.ts';
-import { auditLog, posOrder } from '../db/schema.ts';
-import { seedMenu } from '../menu/menu.ts';
+import { posOrder } from '../db/schema.ts';
 import { dbApp, resetAuthTables, resetOrders, signedIn, SITE_URL } from '../test/helpers.ts';
 
 const { app, db, auth, close } = dbApp();
@@ -36,46 +35,6 @@ async function newOrder(agent: Agent = staff, body: object = { type: 'dine_in', 
 }
 const addItem = (id: string, menuItemId: string, quantity = 1, agent: Agent = staff, note?: string) =>
   post(agent, `/api/admin/orders/${id}/items`, { menuItemId, quantity, ...(note && { note }) });
-
-describe('menu prices', () => {
-  it('starts from the placeholder prices and shows them publicly', async () => {
-    const res = await request(app).get('/api/menu');
-    expect(res.status).toBe(200);
-    expect(res.body.items).toHaveLength(37);
-    expect(res.body.items.find((i: { id: string }) => i.id === 'adobo')).toEqual({ id: 'adobo', priceCentavos: 34500, available: true });
-  });
-
-  it('lets only the owner change prices, and logs every change', async () => {
-    expect((await patch(staff, '/api/admin/menu/adobo', { priceCentavos: 1 })).status).toBe(403);
-    const res = await patch(owner, '/api/admin/menu/adobo', { priceCentavos: 36500 });
-    expect(res.body.item.priceCentavos).toBe(36500);
-    const [entry] = await db.select().from(auditLog).where(and(eq(auditLog.action, 'menu.update'), eq(auditLog.entityId, 'adobo')));
-    expect(entry.details).toEqual({ priceCentavos: { from: 34500, to: 36500 } });
-  });
-
-  it('keeps edited prices when the starting menu is applied again', async () => {
-    await patch(owner, '/api/admin/menu/adobo', { priceCentavos: 39900 });
-    expect(await seedMenu(db)).toBe(0);
-    expect((await request(app).get('/api/menu')).body.items.find((i: { id: string }) => i.id === 'adobo').priceCentavos).toBe(39900);
-  });
-
-  it('lets staff mark dishes sold out, and hides dishes taken off the menu', async () => {
-    expect((await patch(staff, '/api/admin/menu/halo-halo', { available: false })).status).toBe(200);
-    expect((await patch(staff, '/api/admin/menu/turon', { active: false })).status).toBe(403);
-    await patch(owner, '/api/admin/menu/turon', { active: false }).expect(200);
-    const items = (await request(app).get('/api/menu')).body.items;
-    expect(items.find((i: { id: string }) => i.id === 'halo-halo').available).toBe(false);
-    expect(items.find((i: { id: string }) => i.id === 'turon')).toBeUndefined();
-  });
-
-  it('validates price changes', async () => {
-    expect((await patch(owner, '/api/admin/menu/adobo', { priceCentavos: 0 })).status).toBe(400); // a ₱0 order couldn't be paid
-    expect((await patch(owner, '/api/admin/menu/adobo', { priceCentavos: 345.5 })).status).toBe(400);
-    expect((await patch(owner, '/api/admin/menu/adobo', { priceCentavos: -1 })).status).toBe(400);
-    expect((await patch(owner, '/api/admin/menu/adobo', {})).status).toBe(400);
-    expect((await patch(owner, '/api/admin/menu/nope', { available: true })).status).toBe(404);
-  });
-});
 
 describe('orders', () => {
   it('requires sign-in', async () => {

@@ -9,9 +9,12 @@
     "./reservation": "./src/reservation.ts",
     "./roles": "./src/roles.ts",
     "./money": "./src/money.ts",
-    "./menu": "./src/menu.ts",
+    "./menu": "./src/menu/index.ts",
     "./orders": "./src/orders.ts",
     "./reports": "./src/reports.ts",
-    "./api": "./src/api.ts"
+    "./api": "./src/api.ts",
+    "./categories": "./src/categories.ts",
+    "./menu/rules": "./src/menu/rules.ts",
+    "./menu/types": "./src/menu/types.ts"
   }
 }

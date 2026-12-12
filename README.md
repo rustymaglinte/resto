@@ -31,8 +31,7 @@ All text lives in `apps/web/src/data/` and the restaurant details in `packages/s
 | --- | --- |
 | `apps/web/src/data/site.ts` | **The live site's URL** (placeholder `https://lutongbahay.com`), used for social previews, canonical links and search data |
 | `packages/shared/src/restaurant.ts` | Name, email, **phone, address, opening hours, social links** (placeholders, marked `PLACEHOLDER`) |
-| `packages/shared/src/menu.ts` | **Starting prices** (placeholders) for each dish. Used once per dish to fill the database; after that prices are managed in *Admin → Menu* |
-| `apps/web/src/data/dishes/<category>.ts` | The dishes of each category (e.g. `seafood.ts`): name, `signature` flag, and a `fil` + `en` copy of each summary, story, ingredients and "best enjoyed with" |
+| `packages/shared/src/menu/` | The **starting menu**: each dish's text in both languages, signature flag, photo and placeholder price (`index.ts`). Used to fill the database; after that, dishes are managed in *Admin → Menu* |
 | `apps/web/src/data/categories.ts` | Menu categories (order, names and intros in both languages); the id is the URL, e.g. `/menu/seafood` |
 | `apps/web/src/data/content.ts` | Our Story and Our Dishes intro (in `fil` + `en`), Where to find us copy |
 
@@ -42,7 +41,7 @@ The site is in English by default, with a **EN / FIL** switch in the navbar. The
 
 Translated: the landing page (hero), every button outside the navbar, the dishes, and Our Story. Still English only: the navbar, the reservation form fields, the Location section text, the footer, and search-engine data (`StructuredData.tsx`).
 
-- Dish and story text: `fil` and `en` versions side by side in `apps/web/src/data/dishes/` and `apps/web/src/data/content.ts`.
+- Dish text: edited in *Admin → Menu*, English and Filipino side by side. Story text: `apps/web/src/data/content.ts`.
 - Hero, nav and button text: the `labels` object in `apps/web/src/i18n/labels.ts`.
 
 When you change one language, update the other too. The navbar is not translated: it stays in English in both languages and switches to the hamburger menu below 960px wide.
@@ -60,7 +59,7 @@ Opening hours drive the footer, the Location section, search-engine data **and**
 | `/reservation/<code>` | A guest's booking status, looked up by the reference code they get after booking |
 | `/admin` | Admin area (sign-in required, English only, hidden from search engines) |
 
-To add a dish: add it with a starting price to `packages/shared/src/menu.ts` (same id and category), add an entry to its category file in `apps/web/src/data/dishes/`, and put its photo at `apps/web/src/assets/images/dishes/<id>.webp` (photos are matched by id automatically; dishes without a photo show a placeholder). Keep exactly one `signature: true` per category; `npm test` checks this (and that every dish has a photo).
+To add a dish, use *Admin → Menu → Add dish* (owner): name, category, price, and the website text in English (Filipino optional; empty Filipino fields show the English). Until photo uploads arrive, new dishes show a "photo coming soon" card; a photo can be bundled by adding `apps/web/src/assets/images/dishes/<id>.webp`. Dishes are never deleted, only taken off the menu, so past orders keep them.
 
 ## Tests
 
@@ -84,8 +83,8 @@ To add a dish: add it with a starting price to `packages/shared/src/menu.ts` (sa
 | `POST /api/reservations` | Public: book a table. Checked with the same rules as the form; saved as *pending*; returns the reference code. Rate-limited (10 per 10 min per IP) |
 | `GET /api/reservations/:code` | Public: status page data (first name, date, time, guests, status; no contact details) |
 | `/api/admin/reservations` | Owner and staff: pending list, bookings by date, status changes, internal notes, history (see `apps/api/src/reservations/routes.ts`) |
-| `GET /api/menu` | Public: current price and sold-out status per dish (shown on the menu pages) |
-| `/api/admin/menu` | Owner and staff: list dishes; staff mark sold out, owner changes prices and what's on the menu |
+| `GET /api/menu` | Public: the website's menu: dishes on the menu and shown on the website, with prices, sold-out status and text in both languages |
+| `/api/admin/menu` | Owner and staff: list dishes; staff mark sold out; owner adds dishes (`POST`) and edits everything else (`PATCH /:id`) |
 | `/api/admin/orders` | Owner and staff: POS orders, lines, payments, voids (see `apps/api/src/orders/routes.ts`) |
 | `/api/admin/reports` | Owner only: sales summary and CSV exports |
 | `/api/staff` | Owner only: list accounts, add staff, disable/enable, reset passwords (see `apps/api/src/routes/staff.ts`) |
@@ -121,7 +120,7 @@ The site sends no emails: the team contacts guests by phone, and email on the fo
 
 ## Menu prices, orders and reports
 
-**Prices** live in the database (integer centavos). On startup and on `npm run db:migrate`, any dish in `packages/shared/src/menu.ts` that isn't in the database yet is added at its starting price; existing prices are never overwritten. In *Admin → Menu* the owner changes prices (minimum ₱0.01; to give something away, void its line with a reason) and takes dishes off the menu; staff can mark a dish *sold out* for the day. Every change is logged. The public menu shows current prices.
+**Dishes** live in the database: price (integer centavos), availability and the website text. On startup and on `npm run db:migrate`, the starting menu (`packages/shared/src/menu/`) adds dishes that aren't in the database yet and fills in text for dishes that have none; nothing edited in the admin is ever overwritten. The public site loads the menu from `GET /api/menu`. In *Admin → Menu* the owner adds and edits dishes (text in both languages, category, price, minimum ₱0.01; to give something away, void its line with a reason), chooses each category's signature dish (picking a new one replaces the old), marks dishes POS only (not on the website, e.g. add-ons), and takes dishes off the menu; staff can mark a dish *sold out* for the day. Every change is logged. The public menu shows current prices.
 
 **Orders** (*Admin → Orders*, owner and staff) work like a simple POS: open a dine-in (optional table) or takeout order, tap dishes to add them, adjust quantities, then take payment. Each line keeps the name and price it had when ordered, so later price changes never rewrite past orders. Payment methods: cash (with change), card, GCash, Maya, bank transfer; a bill can be split across several, and the payments must add up to the total exactly. Paid orders can't be edited. Limits: 99 of a dish per line, ₱1,000,000 per line and ₱10,000,000 per order (start a second order beyond that).
 
@@ -233,7 +232,7 @@ packages/shared/             code used by both the site and the API
   src/reservation.ts         reservation rules (slots, validation, statuses)
   src/orders.ts              order and payment rules
   src/money.ts               peso formatting and parsing (centavos)
-  src/menu.ts                starting menu with placeholder prices
+  src/menu/                  starting menu: dish text (both languages) and placeholder prices; rules.ts: shared dish helpers
   src/api.ts                 shapes of the API's JSON responses (used by both sides)
   src/reports.ts             the sales report's shape
 ```
@@ -245,7 +244,7 @@ Import shared code by package name, e.g. `import { restaurant } from '@lutong-ba
 1. Drop the PNG into `apps/web/design/source-images/` (dish photos use the same 372×342 Figma export with the shadow baked in).
 2. If it's a new dish, add its name to the list in `apps/web/scripts/process-images.mjs`.
 3. Run `npm run images`, which writes WebP files into `apps/web/src/assets/images/`.
-4. For a new dish, add its entry to the right file in `apps/web/src/data/dishes/` (the photo is matched by id).
+4. For a new dish, set its photo key to the file name (the starting menu's `photo`, matched by id by default).
 
 Higher-resolution sources (about 710px wide for dishes) will look sharper on retina screens. The script handles any size.
 

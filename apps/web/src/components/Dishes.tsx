@@ -1,5 +1,7 @@
 import { Link } from 'react-router';
-import { signatureDishes, type Dish } from '../data/dishes';
+import type { Dish } from '../data/dishes';
+import { useMenu } from '../ui/menu';
+import { MenuStatus } from './MenuStatus';
 import { getCategory } from '../data/categories';
 import { dishesIntro } from '../data/content';
 import { useReveal } from '../hooks/useReveal';
@@ -30,7 +32,7 @@ function DishRow({ dish, flip, onMore }: { dish: Dish; flip: boolean; onMore: (d
           </Link>
         )}
         <h3 className={styles.name}>{dish.name}</h3>
-        <DishPrice dishId={dish.id} />
+        <DishPrice dish={dish} />
         <p className={styles.summary}>{copy.summary}</p>
         <ArrowButton onClick={() => onMore(dish)} aria-haspopup="dialog">
           {labels.moreOnDish[lang]}
@@ -44,6 +46,7 @@ function DishRow({ dish, flip, onMore }: { dish: Dish; flip: boolean; onMore: (d
 /** Home page: the signature (most popular) dish of each menu category. */
 export function Dishes({ onMore }: { onMore: (d: Dish) => void }) {
   const { lang } = useLang();
+  const { signatureDishes } = useMenu();
   const intro = dishesIntro[lang];
   return (
     <section id="menu" className={`container ${styles.section}`} aria-labelledby="dishes-title">
@@ -53,6 +56,7 @@ export function Dishes({ onMore }: { onMore: (d: Dish) => void }) {
         </h2>
         <p>{intro.body}</p>
       </div>
+      <MenuStatus />
       <ul className={styles.list}>
         {signatureDishes.map((d, i) => (
           <DishRow key={d.id} dish={d} flip={i % 2 === 1} onMore={onMore} />

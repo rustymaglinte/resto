@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { formatPeso, parsePeso, toPesoInput } from '@lutong-bahay/shared/money';
 import { categories } from '../data/categories';
 import { api, type ApiError } from '../lib/api';
@@ -25,7 +26,14 @@ export function MenuPage() {
 
   return (
     <section>
-      <h1 className={styles.title}>Menu</h1>
+      <div className={styles.orderHead}>
+        <h1 className={styles.title}>Menu</h1>
+        {isOwner && (
+          <Link to="/admin/menu/new" className={styles.primary}>
+            Add dish
+          </Link>
+        )}
+      </div>
       <p className={styles.lead}>
         {isOwner
           ? 'Set prices and choose what is on the menu. Price changes apply to new order lines only; orders already taken keep their price. Every change is logged.'
@@ -102,8 +110,14 @@ function MenuRow({
   return (
     <li className={cx(styles.menuRow, !item.active && styles.inactive)}>
       <span className={styles.menuName}>
-        {item.name}
-        {!item.active && <span className={styles.muted}> · off the menu</span>}
+        {isOwner ? <Link to={`/admin/menu/${item.id}`}>{item.name}</Link> : item.name}
+        <span className={styles.tags}>
+          {item.signature && <span className={styles.tag}>Signature</span>}
+          {!item.active && <span className={styles.tag}>Off the menu</span>}
+          {item.active && !item.showOnWebsite && <span className={styles.tag}>POS only</span>}
+          {item.active && item.showOnWebsite && !item.hasCopy && <span className={cx(styles.tag, styles.tagWarn)}>No website text</span>}
+          {item.hasCopy && !item.hasFilipino && <span className={styles.tag}>No Filipino yet</span>}
+        </span>
       </span>
 
       {isOwner ? (

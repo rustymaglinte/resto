@@ -1,17 +1,8 @@
 import type { Lang } from '../i18n/lang';
 
-export const CATEGORY_IDS = [
-  'seafood',
-  'beef',
-  'chicken',
-  'pork',
-  'vegetables',
-  'rice-noodles',
-  'desserts',
-  'drinks',
-] as const;
+import { CATEGORY_IDS, type CategoryId } from '@lutong-bahay/shared/categories';
 
-export type CategoryId = (typeof CATEGORY_IDS)[number];
+export { CATEGORY_IDS, type CategoryId };
 
 export interface Category {
   id: CategoryId;

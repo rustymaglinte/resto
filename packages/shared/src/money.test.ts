@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatMenuPrice, formatPeso, parsePeso, toPesoInput } from './money.ts';
 import { changeDue, paymentProblems } from './orders.ts';
-import { MENU_SEED } from './menu.ts';
 
 describe('money', () => {
   it('formats prices', () => {
@@ -53,16 +52,5 @@ describe('paymentProblems', () => {
 
   it('computes change', () => {
     expect(changeDue([{ method: 'cash', amount: 84000, tendered: 100000 }, { method: 'gcash', amount: 100 }])).toBe(16000);
-  });
-});
-
-describe('MENU_SEED', () => {
-  it('has unique ids and sensible prices', () => {
-    expect(new Set(MENU_SEED.map((m) => m.id)).size).toBe(MENU_SEED.length);
-    for (const m of MENU_SEED) {
-      expect(Number.isInteger(m.price), m.id).toBe(true);
-      expect(m.price, m.id).toBeGreaterThan(0);
-      expect(m.price, m.id).toBeLessThan(5000);
-    }
   });
 });

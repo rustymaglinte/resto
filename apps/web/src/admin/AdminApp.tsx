@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { AccountPage } from './AccountPage';
 import { AdminLayout } from './AdminLayout';
 import { DashboardPage } from './DashboardPage';
+import { DishEditorPage } from './DishEditorPage';
 import { LoginPage } from './LoginPage';
 import { MenuPage } from './MenuPage';
 import { OrderPage } from './OrderPage';
@@ -39,6 +40,7 @@ export function AdminApp() {
         <Route path="orders" element={<OrdersPage />} />
         <Route path="orders/:id" element={<OrderPage />} />
         <Route path="menu" element={<MenuPage />} />
+        <Route path="menu/:id" element={<AdminLayout.OwnerOnly><DishEditorPage /></AdminLayout.OwnerOnly>} />
         <Route path="reports" element={<AdminLayout.OwnerOnly><ReportsPage /></AdminLayout.OwnerOnly>} />
         <Route path="staff" element={<AdminLayout.OwnerOnly><StaffPage /></AdminLayout.OwnerOnly>} />
         <Route path="account" element={<AccountPage />} />

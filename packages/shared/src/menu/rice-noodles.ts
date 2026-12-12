@@ -1,7 +1,7 @@
-import type { DishData } from './types';
+import type { DishSeed } from './types.ts';
 
-/** rice-noodles dishes. Exactly one may have `signature: true` (shown on the home page). */
-export const riceNoodles: DishData[] = [
+/** rice-noodles dishes. Starting content; at most one may have `signature: true` (shown on the home page). */
+export const riceNoodles: DishSeed[] = [
   {
     id: 'pancit-canton',
     name: 'Pancit Canton',

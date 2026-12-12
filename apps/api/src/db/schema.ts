@@ -20,6 +20,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { DishCopyByLang } from '@lutong-bahay/shared/menu';
 import { MAX_AMOUNT } from '@lutong-bahay/shared/money';
 import { MAX_QUANTITY, ORDER_STATUSES, ORDER_TYPES, PAYMENT_METHODS } from '@lutong-bahay/shared/orders';
 import { STATUSES } from '@lutong-bahay/shared/reservation';
@@ -167,8 +168,9 @@ export const reservationEvent = pgTable(
 // ─── Menu ──────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Dishes with their current price. Ids match the dish ids in apps/web/src/data/dishes/.
- * New dishes are added from packages/shared/src/menu.ts on startup; after that, Admin → Menu manages them.
+ * Every dish: price, availability and the content shown on the website (both languages).
+ * The starting menu (packages/shared/src/menu/) fills in missing dishes and missing content on startup;
+ * after that, Admin → Menu manages them and nothing overwrites those edits.
  */
 export const menuItem = pgTable(
   'menu_item',
@@ -182,10 +184,21 @@ export const menuItem = pgTable(
     /** false = taken off the menu (owner only). Kept so past orders still point at it. */
     active: boolean().notNull().default(true),
     sortOrder: integer().notNull().default(0),
+    /** false = POS only (e.g. add-ons, staff meals): orderable, but not listed on the website. */
+    showOnWebsite: boolean().notNull().default(true),
+    /** The dish featured on the home page for its category; at most one per category (index below). */
+    signature: boolean().notNull().default(false),
+    /** Photo key: a file in apps/web/src/assets/images/dishes/ (without .webp). null = "photo coming soon". */
+    photo: text(),
+    /** Website text, English required, Filipino optional (empty fields fall back to English). null = not written yet. */
+    copy: jsonb().$type<DishCopyByLang>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [check('menu_item_price_range', sql`${t.priceCentavos} between 0 and ${sql.raw(String(MAX_AMOUNT))}`)],
+  (t) => [
+    check('menu_item_price_range', sql`${t.priceCentavos} between 0 and ${sql.raw(String(MAX_AMOUNT))}`),
+    uniqueIndex('menu_item_one_signature_per_category').on(t.category).where(sql`${t.signature}`),
+  ],
 );
 
 // ─── Orders (POS) ──────────────────────────────────────────────────────────────────────────

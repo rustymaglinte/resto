@@ -1,0 +1,14 @@
+.status {
+  margin: 2rem 0;
+  text-align: center;
+  color: var(--text-muted);
+}
+.retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--white);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

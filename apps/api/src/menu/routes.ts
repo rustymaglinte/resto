@@ -1,65 +1,118 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { CATEGORY_IDS } from '@lutong-bahay/shared/categories';
+import { DISH_LIMITS as L } from '@lutong-bahay/shared/menu';
 import { MAX_AMOUNT } from '@lutong-bahay/shared/money';
 import type { Role } from '@lutong-bahay/shared/roles';
 import type { Auth } from '../auth/auth.ts';
 import { requireAuth, requireRole, sessionOf } from '../auth/middleware.ts';
 import type { Db } from '../db/client.ts';
 import { parseBody } from '../validation.ts';
-import { listMenu, menuView, updateMenuItem } from './menu.ts';
+import { createDish, dishView, findDish, listMenu, menuView, publicMenu, updateMenuItem } from './menu.ts';
 
-/** GET /api/menu: current prices and availability for the public menu pages. */
+/** GET /api/menu: the website's menu (dishes on the menu and shown on the website), with prices and text. */
 export function publicMenuRouter(db: Db): Router {
   const router = Router();
   router.get('/', async (_req, res) => {
-    // Short cache: price changes show up within a minute.
+    // Short cache: menu changes show up within a minute.
     res.set('Cache-Control', 'public, max-age=60');
-    const items = (await listMenu(db)).filter((m) => m.active);
-    res.json({ items: items.map((m) => ({ id: m.id, priceCentavos: m.priceCentavos, available: m.available })) });
+    res.json({ dishes: await publicMenu(db) });
   });
   return router;
 }
 
-const changesSchema = z
-  .object({
-    // At least ₱0.01: a ₱0 order can't be paid. Give something away by voiding its line instead (logged).
-    priceCentavos: z.number().int().min(1).max(MAX_AMOUNT),
-    available: z.boolean(),
-    active: z.boolean(),
-  })
+// ─── Validation ────────────────────────────────────────────────────────────────────────────
+
+const text = (max: number) => z.string().trim().max(max);
+const paragraphs = z.array(text(L.paragraph).min(1)).max(L.storyParagraphs, `At most ${L.storyParagraphs} paragraphs.`);
+const ingredients = z.array(text(L.ingredient).min(1)).max(L.ingredients, `At most ${L.ingredients} ingredients.`);
+
+const englishCopy = z.object({
+  alt: text(L.alt).default(''),
+  summary: text(L.summary).min(L.summaryMin, `Write at least ${L.summaryMin} characters.`),
+  story: paragraphs.default([]),
+  ingredients: ingredients.min(1, 'List at least one ingredient.'),
+  pairsWith: text(L.pairsWith).default(''),
+});
+/** Filipino is optional, field by field: anything left empty shows the English text. */
+const filipinoCopy = z
+  .object({ alt: text(L.alt), summary: text(L.summary), story: paragraphs, ingredients, pairsWith: text(L.pairsWith) })
+  .partial()
+  .nullable()
+  .default(null);
+const copySchema = z.object({ en: englishCopy, fil: filipinoCopy });
+
+const price = z.number().int().min(1, 'The price must be at least ₱0.01.').max(MAX_AMOUNT);
+/** A dish's fields with no defaults, so a partial update only contains what was actually sent. */
+const dishFields = z.object({
+  name: text(L.name).min(2, 'Name must be at least 2 characters.'),
+  category: z.enum(CATEGORY_IDS),
+  // At least ₱0.01: a ₱0 order can't be paid. Give something away by voiding its line instead (logged).
+  priceCentavos: price,
+  showOnWebsite: z.boolean(),
+  signature: z.boolean(),
+  copy: copySchema,
+});
+/** A new dish: shown on the website and not the signature dish unless said otherwise. */
+const newDishSchema = dishFields.extend({ showOnWebsite: z.boolean().default(true), signature: z.boolean().default(false) });
+const changesSchema = dishFields
+  .extend({ available: z.boolean(), active: z.boolean() })
   .partial()
   .refine((c) => Object.keys(c).length > 0, 'Nothing to change.');
 
+/** Fields staff may change; everything else on a dish is the owner's. */
+const STAFF_FIELDS = new Set(['available']);
+
 /**
  * Admin menu:
- *   GET   /api/admin/menu        every dish, including ones taken off the menu
- *   PATCH /api/admin/menu/:id    { priceCentavos?, available?, active? }
- * Staff may only mark dishes sold out / available; prices and the menu itself are the owner's.
+ *   GET   /api/admin/menu        every dish, including ones taken off the menu (list view)
+ *   GET   /api/admin/menu/:id    one dish with its website text (editor)
+ *   POST  /api/admin/menu        add a dish (owner)          { name, category, priceCentavos, showOnWebsite?, signature?, copy }
+ *   PATCH /api/admin/menu/:id    change a dish               any of the above, plus { available, active }
+ * Staff may only mark dishes sold out / available; prices, text and the menu itself are the owner's.
  */
 export function adminMenuRouter(auth: Auth, db: Db): Router {
   const router = Router();
   router.use(requireAuth(auth), requireRole('owner', 'staff'));
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
 
   router.get('/', async (_req, res) => {
-    res.set('Cache-Control', 'no-store');
     res.json({ items: (await listMenu(db)).map(menuView) });
+  });
+
+  router.get('/:id', async (req, res) => {
+    const dish = await findDish(db, req.params.id);
+    if (!dish) {
+      res.status(404).json({ error: 'Dish not found.' });
+      return;
+    }
+    res.json({ dish: dishView(dish) });
+  });
+
+  router.post('/', requireRole('owner'), async (req, res) => {
+    const fields = parseBody(newDishSchema, req.body, res);
+    if (!fields) return;
+    const dish = await createDish(db, fields, sessionOf(res).user.id);
+    res.status(201).json({ dish: dishView(dish) });
   });
 
   router.patch('/:id', async (req, res) => {
     const changes = parseBody(changesSchema, req.body, res);
     if (!changes) return;
     const { user } = sessionOf(res);
-    const ownerOnly = changes.priceCentavos !== undefined || changes.active !== undefined;
-    if (ownerOnly && user.role !== ('owner' satisfies Role)) {
-      res.status(403).json({ error: 'Only the owner can change prices or the menu.' });
+    if (user.role !== ('owner' satisfies Role) && Object.keys(changes).some((k) => !STAFF_FIELDS.has(k))) {
+      res.status(403).json({ error: 'Only the owner can change prices, dish details or the menu.' });
       return;
     }
-    const item = await updateMenuItem(db, String(req.params.id), changes, user.id);
-    if (!item) {
-      res.status(404).json({ error: 'Dish not found.' });
+    const result = await updateMenuItem(db, req.params.id, changes, user.id);
+    if ('ok' in result) {
+      res.status(result.status).json({ error: result.error });
       return;
     }
-    res.json({ item: menuView(item) });
+    res.json({ item: menuView(result), dish: dishView(result) });
   });
 
   return router;

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createApp } from './app.ts';
 import { createAuth } from './auth/auth.ts';
 import { createDb, pingDb } from './db/client.ts';
-import { prepareDatabase } from './db/migrate.ts';
+import { describeSeed, prepareDatabase } from './db/migrate.ts';
 import { seedMenu } from './menu/menu.ts';
 import { DEFAULT_WEB_DIST } from './web.ts';
 import { loadEnv } from './env.ts';
@@ -18,15 +18,15 @@ const auth = createAuth({ db, env });
 if (env.MIGRATE_ON_START) {
   // Production: bring the schema up to date before serving. A failed migration stops the deploy
   // (Railway keeps the previous version running) instead of serving against the wrong schema.
-  const { newDishes } = await prepareDatabase(db);
-  console.log(`[db] migrations up to date${newDishes ? `; added ${newDishes} new dishes to the menu` : ''}`);
+  console.log(`[db] migrations up to date${describeSeed(await prepareDatabase(db))}`);
 } else {
   // Development: new dishes from the starting menu (packages/shared/src/menu.ts) appear without a manual step.
-  const newDishes = await seedMenu(db).catch((err: Error) => {
-    console.error('[db] could not add new dishes (have you run `npm run db:migrate`?):', err.message);
-    return 0;
+  const seeded = await seedMenu(db).catch((err: Error) => {
+    console.error('[db] could not apply the starting menu (have you run `npm run db:migrate`?):', err.message);
+    return { added: 0, filled: 0 };
   });
-  if (newDishes) console.log(`[db] added ${newDishes} new dishes to the menu`);
+  const note = describeSeed(seeded);
+  if (note) console.log(`[db] starting menu${note}`);
 }
 
 const app = createApp({

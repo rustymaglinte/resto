@@ -1,5 +1,7 @@
 // Shapes of the API's JSON responses, used by the API (as the return types of its view functions)
 // and by the site, so the two can't drift apart. Dates/times are ISO strings; money is centavos.
+import type { CategoryId } from './categories.ts';
+import type { DishCopyByLang } from './menu/types.ts';
 import type { OrderStatus, OrderType, PaymentMethod } from './orders.ts';
 import type { Status } from './reservation.ts';
 import type { Role } from './roles.ts';
@@ -50,7 +52,21 @@ export interface ReservationHistoryEntry {
 
 // ─── Menu ──────────────────────────────────────────────────────────────────────────────────
 
-/** /api/admin/menu */
+/** GET /api/menu: a dish as the public website shows it (only dishes on the menu and on the website). */
+export interface PublicDish {
+  id: string;
+  name: string;
+  category: CategoryId;
+  signature: boolean;
+  priceCentavos: number;
+  /** false = sold out today. */
+  available: boolean;
+  /** Key of a bundled photo (apps/web/src/assets/images/dishes/<photo>.webp); null = none yet. */
+  photo: string | null;
+  copy: DishCopyByLang;
+}
+
+/** GET /api/admin/menu: one row of the admin list. */
 export interface AdminMenuItem {
   id: string;
   name: string;
@@ -58,6 +74,18 @@ export interface AdminMenuItem {
   priceCentavos: number;
   available: boolean;
   active: boolean;
+  showOnWebsite: boolean;
+  signature: boolean;
+  photo: string | null;
+  /** Has website text (dishes without it aren't shown on the website). */
+  hasCopy: boolean;
+  /** Has at least some Filipino text. */
+  hasFilipino: boolean;
+}
+
+/** GET /api/admin/menu/:id: everything the dish editor needs. */
+export interface AdminDish extends AdminMenuItem {
+  copy: DishCopyByLang | null;
 }
 
 // ─── Orders ────────────────────────────────────────────────────────────────────────────────
