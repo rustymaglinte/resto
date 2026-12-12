@@ -1,0 +1,24 @@
+# Local development services. Start with `npm run db:up`, stop with `npm run db:down`.
+# (Production runs on Railway, which provides its own Postgres.)
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: lutong
+      POSTGRES_PASSWORD: lutong # local only
+      POSTGRES_DB: lutong_bahay
+    ports:
+      - '127.0.0.1:5433:5432' # this machine only; 5433 so it doesn't clash with a locally installed Postgres
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql (no longer /var/lib/postgresql/data).
+      - db-data:/var/lib/postgresql
+      # Runs once, on first start with an empty volume: creates the test database.
+      - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U lutong -d lutong_bahay']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  db-data:

@@ -1,25 +1,30 @@
 # Lutong Bahay
 
-Website for Lutong Bahay, a Filipino home-cooking restaurant. Built with React, TypeScript and Vite, and deployed to Cloudflare Workers as a static site.
+Website for Lutong Bahay, a Filipino home-cooking restaurant. The site is React, TypeScript and Vite; the API is Express on Node with Postgres (Drizzle ORM). The site is currently deployed to Cloudflare Workers as a static site; the full stack is moving to Railway.
 
 ## Quick start
 
-Requires Node 26 or later (see `.nvmrc`).
+Requires Node 26 or later (see `.nvmrc`) and Docker (for the local database).
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run db:up      # start Postgres in Docker (first time: also creates the test database)
+npm run db:migrate # apply database migrations
+npm run dev        # site on http://localhost:5173, API on :3000 (the site forwards /api to it)
 npm run build      # type-check and build for production
 npm run preview    # serve the production build locally
 npm run check      # type-check + lint + tests (run before committing)
 npm run lint       # ESLint only
-npm test           # unit tests only (Vitest)
+npm test           # unit tests only (Vitest, no database needed)
+npm run test:db    # API tests against the real test database (needs `npm run db:up`)
+npm run db:generate # after editing apps/api/src/db/schema.ts: write a new migration
+npm run db:down    # stop Postgres (data is kept in a Docker volume)
 npm run deploy     # check, then build and deploy to Cloudflare (run `npx cf login` once first)
 ```
 
 ## Editing content
 
-All text lives in `apps/web/src/data/` and the restaurant details in `packages/shared/src/restaurant.ts` (shared with the upcoming API), so you never need to touch components:
+All text lives in `apps/web/src/data/` and the restaurant details in `packages/shared/src/restaurant.ts` (shared with the API), so you never need to touch components:
 
 | File | What's in it |
 | --- | --- |
@@ -61,6 +66,24 @@ To add a dish: add an entry to its category file in `apps/web/src/data/dishes/`,
 - `packages/shared/src/restaurant.test.ts`: catches typos in the opening hours.
 - `apps/web/src/data/data.test.ts`: content checks that catch silent mistakes, such as a category with zero or two signature dishes, a dish missing its photo or a translation, or a photo credit with a disallowed license.
 
+## API
+
+`apps/api` is an Express app. Node 26 runs its TypeScript files directly (type stripping), so there is no build step: relative imports end in `.ts`, and TS-only syntax such as `enum` is not allowed (`tsc` flags it).
+
+| Endpoint | |
+| --- | --- |
+| `GET /api/health` | `200 {"status":"ok","db":"ok"}`, or `503` when the database is unreachable |
+
+Environment variables (an optional `apps/api/.env` is read in development):
+
+| Variable | Default | |
+| --- | --- | --- |
+| `DATABASE_URL` | the Docker database (dev only) | **required** when `NODE_ENV=production` |
+| `PORT` | `3000` | |
+| `NODE_ENV` | `development` | `production` on Railway |
+
+The database schema is in `apps/api/src/db/schema.ts`; migrations are generated into `apps/api/drizzle/` and committed. Never edit a migration that has already been applied anywhere; generate a new one.
+
 ## Security headers and caching
 
 `apps/web/public/_headers` sets the Content-Security-Policy, frame protection, referrer policy and HSTS for every page, and lets browsers cache the build's fingerprinted `/assets/*` files for a year. If you add a new third-party service (analytics, a booking widget, another map provider), add its domain to the CSP there or the browser will block it.
@@ -91,6 +114,11 @@ apps/web/                    the React site (Vite)
     hooks/useReveal.ts       scroll-in animation
     styles/                  tokens.css (palette, type, spacing) and global.css
   cloudflare.config.ts       Cloudflare Worker config (static assets, SPA fallback)
+apps/api/                    the Express API (runs TypeScript directly on Node)
+  src/app.ts                 builds the app (routes, error handling); src/index.ts starts it
+  src/db/                    schema, connection, migration runner
+  drizzle/                   generated SQL migrations (commit these)
+docker-compose.yml           local Postgres
 packages/shared/             code used by both the site and the API
   src/restaurant.ts          name, contact details, opening hours
   src/reservation.ts         reservation rules (slots, validation)

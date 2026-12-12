@@ -11,18 +11,26 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "npm run dev -w @lutong-bahay/web",
+    "dev": "concurrently -n web,api -c green,blue \"npm:dev:web\" \"npm:dev:api\"",
+    "dev:web": "npm run dev -w @lutong-bahay/web",
+    "dev:api": "npm run dev -w @lutong-bahay/api",
     "build": "npm run build -w @lutong-bahay/web",
     "preview": "npm run preview -w @lutong-bahay/web",
     "images": "npm run images -w @lutong-bahay/web",
     "deploy": "npm run check && npm run deploy -w @lutong-bahay/web",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "db:generate": "npm run db:generate -w @lutong-bahay/api",
+    "db:migrate": "npm run db:migrate -w @lutong-bahay/api",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:db": "TEST_DB=1 vitest run --project api",
     "check": "tsc -b && eslint . && vitest run"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",

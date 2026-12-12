@@ -22,6 +22,11 @@ export default tseslint.config(
     },
   },
   {
+    // The API runs in Node.
+    files: ['apps/api/**/*.ts'],
+    languageOptions: { globals: globals.node },
+  },
+  {
     // Build scripts and tool configs run in Node.
     files: ['**/scripts/**/*.mjs', '**/*.config.{js,ts}'],
     extends: [js.configs.recommended],
