@@ -76,6 +76,18 @@ describe('starting menu', () => {
     expect(find(await publicMenu(), 'adobo')).toMatchObject({ priceCentavos: 39900, name: 'Adobo ni Lola' });
   });
 
+  it("keeps the owner's signature choices, including moving a signature dish and choosing none", async () => {
+    // Pork Sisig moves to Beef (which keeps Kare-Kare as its signature), so Pork has none.
+    await patch(owner, '/api/admin/menu/pork-sisig', { category: 'beef', signature: false }).expect(200);
+    // The owner also chooses no signature dish for Desserts.
+    await patch(owner, '/api/admin/menu/halo-halo', { signature: false }).expect(200);
+    await expect(seedMenu(db)).resolves.toEqual({ added: 0, filled: 0 }); // used to crash startup here
+    const dishes = await publicMenu();
+    expect(find(dishes, 'pork-sisig')).toMatchObject({ category: 'beef', signature: false });
+    expect(find(dishes, 'beef-kare-kare')?.signature).toBe(true);
+    expect(dishes.filter((d) => d.category === 'desserts' && d.signature)).toEqual([]);
+  });
+
   it('fills in text for dishes that only had a price (databases from before dishes had content)', async () => {
     await db.execute(sql`update ${menuItem} set copy = null, photo = null, signature = false`);
     expect(find(await publicMenu(), 'adobo')).toBeUndefined(); // no text yet → not on the website
@@ -170,6 +182,37 @@ describe('admin: adding and editing dishes', () => {
   });
 });
 
+describe('admin: concurrent and unusual input', () => {
+  it('handles two signature changes in one category at once without an error', async () => {
+    const results = await Promise.all(
+      ['adobo', 'lechon-kawali', 'pork-dinuguan'].map((id) => patch(owner, `/api/admin/menu/${id}`, { signature: true })),
+    );
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect((await publicMenu()).filter((d) => d.category === 'pork' && d.signature)).toHaveLength(1);
+  });
+
+  it('gives two same-named dishes created at once different ids', async () => {
+    const results = await Promise.all([1, 2].map(() => owner.post('/api/admin/menu').set('Origin', SITE_URL).send(NEW_DISH)));
+    expect(results.map((r) => r.status)).toEqual([201, 201]);
+    expect(results.map((r) => r.body.dish.id).sort()).toEqual(['sinigang-na-hipon', 'sinigang-na-hipon-2']);
+  });
+
+  it('removes control characters such as NUL instead of failing', async () => {
+    const res = await patch(owner, '/api/admin/menu/turon', { name: 'Turon\u0000 Special' });
+    expect(res.status).toBe(200);
+    expect(res.body.item.name).toBe('Turon Special');
+  });
+
+  it('explains length errors per paragraph and ingredient', async () => {
+    const copy = { en: { ...NEW_DISH.copy.en, story: ['ok', 'x'.repeat(1300)], ingredients: ['Prawns', 'y'.repeat(70)] } };
+    const res = await owner.post('/api/admin/menu').set('Origin', SITE_URL).send({ ...NEW_DISH, copy });
+    expect(res.body.fields).toMatchObject({
+      'copy.en.story.1': 'Each paragraph can be at most 1200 characters.',
+      'copy.en.ingredients.1': 'Each ingredient can be at most 60 characters (one per line).',
+    });
+  });
+});
+
 describe('admin: dish photos (stored in the database)', () => {
   /** A real photo-sized JPEG, generated for the test. */
   const jpeg = (color = '#c0392b') =>
@@ -191,7 +234,7 @@ describe('admin: dish photos (stored in the database)', () => {
     });
     expect(served.status).toBe(200);
     expect(served.headers['content-type']).toBe('image/webp');
-    expect(served.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(served.headers['cache-control']).toBe('private, max-age=31536000, immutable');
     const meta = await sharp(served.body as Buffer).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(['webp', 710, 650]);
     expect((served.body as Buffer).length).toBeLessThan(original.length);
@@ -211,6 +254,28 @@ describe('admin: dish photos (stored in the database)', () => {
     const removed = await owner.delete('/api/admin/menu/beef-tapa/photo').set('Origin', SITE_URL);
     expect(removed.body.dish).toMatchObject({ photoUrl: null, photo: 'beef-tapa' }); // back to the photo shipped with the site
     expect((await request(app).get(second)).status).toBe(404);
+  });
+
+  it('clears the old photo description, which described the previous photo', async () => {
+    const before = (await owner.get('/api/admin/menu/seafood-special')).body.dish as AdminDish;
+    expect(before.copy?.en.alt).toMatch(/crabs/);
+    const after = (await upload(owner, 'seafood-special', await jpeg())).body.dish as AdminDish;
+    expect([after.copy?.en.alt, after.copy?.fil?.alt]).toEqual(['', '']);
+    expect(after.copy?.en.summary).toBe(before.copy?.en.summary); // the rest of the text is untouched
+  });
+
+  it('accepts a photo sent without a type (some phones), judging it by its contents', async () => {
+    expect((await upload(owner, 'beef-tapa', await jpeg(), 'application/octet-stream')).status).toBe(200);
+  });
+
+  it('refuses SVGs and other formats, and photos too small or too large in pixels', async () => {
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><rect width="900" height="900"/></svg>');
+    expect((await upload(owner, 'beef-tapa', svg, 'image/png')).body.error).toMatch(/JPEG, PNG or WebP/);
+    const tiny = await sharp({ create: { width: 120, height: 120, channels: 3, background: '#000' } }).png().toBuffer();
+    expect((await upload(owner, 'beef-tapa', tiny, 'image/png')).body.error).toMatch(/too small/);
+    // A small file that would decode to 49 megapixels.
+    const huge = await sharp({ create: { width: 7000, height: 7000, channels: 3, background: '#fff' } }).png({ compressionLevel: 9, palette: true }).toBuffer();
+    expect((await upload(owner, 'beef-tapa', huge, 'image/png')).status).toBe(400);
   });
 
   it('refuses files that are not photos, oversized uploads, and staff', async () => {

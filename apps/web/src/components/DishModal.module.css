@@ -42,3 +42,8 @@
 .actions {
   margin-top: 1rem;
 }
+
+/* Keep single line breaks typed in the admin (e.g. on a phone, pressing Enter once). */
+.story {
+  white-space: pre-line;
+}

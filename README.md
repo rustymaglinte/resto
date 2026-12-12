@@ -52,7 +52,7 @@ Opening hours drive the footer, the Location section, search-engine data **and**
 
 | URL | Page |
 | --- | --- |
-| `/` | Home: hero, Our Story, **signature dishes** (one per category, marked `signature: true`), location |
+| `/` | Home: hero, Our Story, **signature dishes** (at most one per category, chosen in *Admin → Menu*), location |
 | `/menu` | Category tiles |
 | `/menu/<category>` | That category's dishes, with tabs to switch category |
 | `/credits` | Photo credits for Creative Commons images (data: `apps/web/src/data/photo-credits.json`; required by the photos' licenses) |
@@ -68,7 +68,7 @@ To add a dish, use *Admin → Menu → Add dish* (owner): name, category, price,
 | Where | What |
 | --- | --- |
 | `packages/shared/src/*.test.ts` | Shared rules: Manila time and slots, booking validation, status changes and the booking-time rule, reference codes, opening hours, money parsing, payment rules |
-| `apps/web/src/data/data.test.ts` | Content checks: one signature dish per category, photos, translations, every dish has a starting price, photo credits present and licensed |
+| `apps/web/src/data/data.test.ts` | Content checks for what ships with the site: category names and intros in both languages, a photo file and photo descriptions for every starting-menu dish, photo credits present and licensed (the starting menu's own text, prices and signature dishes are checked in `packages/shared/src/menu/menu.test.ts`) |
 | `apps/api/src/*.test.ts`, `auth/gate.test.ts`, `reports/csv.test.ts` | API without a database: health, errors, env settings, security headers, serving the site, client IP behind a proxy, the auth endpoint allow-list, CSV escaping |
 | `apps/api/src/**/*.db.test.ts` | API with Postgres: accounts and roles, reservations, menu prices, orders and payments, voids and refunds, reports and CSV totals |
 
@@ -244,10 +244,12 @@ Import shared code by package name, e.g. `import { restaurant } from '@lutong-ba
 
 ## Adding or replacing images
 
+**Dish photos are normally uploaded in *Admin → Menu*** (stored in the database; see *Menu prices, orders and reports*). The steps below are for the site's own images (hero, story) and for photos shipped with the site for starting-menu dishes.
+
 1. Drop the PNG into `apps/web/design/source-images/` (dish photos use the same 372×342 Figma export with the shadow baked in).
 2. If it's a new dish, add its name to the list in `apps/web/scripts/process-images.mjs`.
 3. Run `npm run images`, which writes WebP files into `apps/web/src/assets/images/`.
-4. For a new dish, set its photo key to the file name (the starting menu's `photo`, matched by id by default).
+4. For a starting-menu dish, the photo is matched by its id, or by `photo` in its entry in `packages/shared/src/menu/`. Dishes added in the admin get their photo by upload instead.
 
 Higher-resolution sources (about 710px wide for dishes) will look sharper on retina screens. The script handles any size.
 

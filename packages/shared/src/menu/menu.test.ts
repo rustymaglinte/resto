@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CATEGORY_IDS } from '../categories.ts';
-import { copyIn, dishSlug, MENU_SEED } from './index.ts';
+import { copyIn, dishSlug, hasAnyText, isFilled, MENU_SEED } from './index.ts';
 
 describe('starting menu', () => {
   it('has unique ids and sensible prices', () => {
@@ -41,6 +41,16 @@ describe('copyIn', () => {
     const partial = copyIn({ en, fil: { summary: 'Malutong na liempo.', story: [], pairsWith: '  ' } }, 'fil');
     expect(partial).toEqual({ ...en, summary: 'Malutong na liempo.' });
     expect(copyIn({ en, fil: { summary: 'Malutong.' } }, 'en')).toEqual(en);
+  });
+});
+
+describe('isFilled / hasAnyText', () => {
+  it('treats blank text and empty lists as not filled', () => {
+    expect([isFilled(''), isFilled('   '), isFilled([]), isFilled(undefined), isFilled(null)]).toEqual([false, false, false, false, false]);
+    expect([isFilled('Adobo'), isFilled(['Pork'])]).toEqual([true, true]);
+    expect(hasAnyText({ summary: ' ', story: [] })).toBe(false);
+    expect(hasAnyText({ pairsWith: 'Kanin' })).toBe(true);
+    expect(hasAnyText(null)).toBe(false);
   });
 });
 

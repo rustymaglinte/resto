@@ -17,6 +17,13 @@ export const DISH_LIMITS = {
   alt: 200,
 } as const;
 
+/** A text field has non-blank text, or a list has entries. The one rule for "filled in" everywhere. */
+export const isFilled = (value: string | readonly string[] | null | undefined): boolean =>
+  Array.isArray(value) ? value.length > 0 : typeof value === 'string' && value.trim() !== '';
+
+/** Some field of this (e.g. Filipino) text is filled in. */
+export const hasAnyText = (copy: Partial<DishCopy> | null | undefined): boolean => !!copy && Object.values(copy).some(isFilled);
+
 /**
  * The text to show in a language: Filipino fields that are empty (or a missing Filipino version)
  * fall back to English, field by field.
@@ -24,8 +31,8 @@ export const DISH_LIMITS = {
 export function copyIn(copy: DishCopyByLang, lang: 'en' | 'fil'): DishCopy {
   if (lang === 'en' || !copy.fil) return copy.en;
   const fil = copy.fil;
-  const text = (v: string | undefined, fallback: string) => (v && v.trim() ? v : fallback);
-  const list = (v: string[] | undefined, fallback: string[]) => (v && v.length ? v : fallback);
+  const text = (v: string | undefined, fallback: string) => (isFilled(v) ? (v as string) : fallback);
+  const list = (v: string[] | undefined, fallback: string[]) => (isFilled(v) ? (v as string[]) : fallback);
   return {
     alt: text(fil.alt, copy.en.alt),
     summary: text(fil.summary, copy.en.summary),

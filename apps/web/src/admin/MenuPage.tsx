@@ -26,7 +26,7 @@ export function MenuPage() {
 
   return (
     <section>
-      <div className={styles.orderHead}>
+      <div className={styles.pageHead}>
         <h1 className={styles.title}>Menu</h1>
         {isOwner && (
           <Link to="/admin/menu/new" className={styles.primary}>

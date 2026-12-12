@@ -10,7 +10,14 @@ export const PHOTO_WIDTH = 710;
 export const PHOTO_HEIGHT = 650;
 /** Largest upload accepted (a full-size phone photo); what's stored is far smaller. */
 export const PHOTO_UPLOAD_MAX = 12 * 1024 * 1024;
-export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'];
+/** Content types accepted for the upload body. The format is then checked from the file's bytes (some phones send no type). */
+export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'application/octet-stream'];
+/** Formats read from the file's bytes that are accepted ('heif' is how AVIF reports). Not SVG, TIFF, etc. */
+const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'heif']);
+/** Smaller than this would look blurry on the dish card. */
+const MIN_SIDE = 300;
+/** Enough for any phone photo (a 48 MP camera saves 12 MP by default); stops tiny files that decode to huge images. */
+const MAX_PIXELS = 40_000_000;
 
 /** URL an uploaded photo is served at. Each upload has its own id, so the URL never changes meaning. */
 export const photoPath = (id: string) => `/api/photos/${id}.webp`;
@@ -22,7 +29,12 @@ export const photoPath = (id: string) => `/api/photos/${id}.webp`;
  */
 export async function processPhoto(input: Buffer): Promise<{ data: Buffer; width: number; height: number } | Refusal> {
   try {
-    const { data, info } = await sharp(input, { limitInputPixels: 60_000_000, failOn: 'error' })
+    const meta = await sharp(input, { limitInputPixels: MAX_PIXELS }).metadata();
+    if (!meta.format || !ALLOWED_FORMATS.has(meta.format)) return refuse(400, 'Please use a JPEG, PNG or WebP photo.');
+    if ((meta.width ?? 0) < MIN_SIDE || (meta.height ?? 0) < MIN_SIDE) {
+      return refuse(400, `That photo is too small. Please use one at least ${MIN_SIDE} × ${MIN_SIDE} pixels.`);
+    }
+    const { data, info } = await sharp(input, { limitInputPixels: MAX_PIXELS, failOn: 'error' })
       .rotate()
       .resize(PHOTO_WIDTH, PHOTO_HEIGHT, { fit: 'cover', position: 'attention' })
       .webp({ quality: 82, effort: 5 })
@@ -52,7 +64,12 @@ export async function setDishPhoto(db: Db, dishId: string, upload: Buffer, actor
         uploadedBy: actorId,
       })
       .returning({ id: dishPhoto.id });
-    const [updated] = await tx.update(menuItem).set({ photoId: photo.id }).where(eq(menuItem.id, dishId)).returning();
+    // The photo description (alt text) described the previous photo, so it's cleared for the owner to rewrite.
+    const copy = dish.copy && {
+      en: { ...dish.copy.en, alt: '' },
+      fil: dish.copy.fil && { ...dish.copy.fil, alt: '' },
+    };
+    const [updated] = await tx.update(menuItem).set({ photoId: photo.id, copy }).where(eq(menuItem.id, dishId)).returning();
     if (dish.photoId) await tx.delete(dishPhoto).where(eq(dishPhoto.id, dish.photoId));
     await audit(tx, {
       actorId,

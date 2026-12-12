@@ -73,4 +73,4 @@ export const MENU_SEED: readonly MenuSeedItem[] = [...seafood, ...beef, ...chick
     return { ...d, price };
   });
 
-export { copyIn, dishSlug, DISH_LIMITS } from './rules.ts';
+export { copyIn, dishSlug, DISH_LIMITS, hasAnyText, isFilled } from './rules.ts';

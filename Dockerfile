@@ -34,6 +34,8 @@ RUN npm ci --omit=dev --omit=optional --workspace @lutong-bahay/api --no-audit -
 # sharp (photo uploads) ships its native image library as optional packages, which the line above
 # skips; copy exactly those from the install stage (same Alpine Linux, same versions from the lockfile).
 COPY --from=deps /app/node_modules/@img node_modules/@img
+# Fail the build (not the first upload) if sharp's native library didn't make it in.
+RUN node -e "require('sharp')"
 
 COPY packages/shared/src packages/shared/src
 COPY apps/api/src apps/api/src

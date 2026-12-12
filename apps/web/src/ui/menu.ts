@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import type { CategoryId } from '@lutong-bahay/shared/categories';
 import type { Dish } from '../data/dishes';
 
@@ -14,10 +14,14 @@ export const MenuContext = createContext<MenuState>({ status: 'loading', dishes:
 /** The menu from GET /api/menu, plus helpers. Provided by <MenuProvider>. */
 export function useMenu() {
   const menu = useContext(MenuContext);
-  return {
-    ...menu,
-    dishesIn: (category: CategoryId) => menu.dishes.filter((d) => d.category === category),
-    /** One featured dish per category (where the owner picked one), in category order. */
-    signatureDishes: menu.dishes.filter((d) => d.signature),
-  };
+  const { dishes } = menu;
+  return useMemo(
+    () => ({
+      ...menu,
+      dishesIn: (category: CategoryId) => dishes.filter((d) => d.category === category),
+      /** One featured dish per category (where the owner picked one), in category order. */
+      signatureDishes: dishes.filter((d) => d.signature),
+    }),
+    [menu, dishes],
+  );
 }

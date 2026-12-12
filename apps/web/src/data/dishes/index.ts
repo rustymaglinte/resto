@@ -27,6 +27,10 @@ export interface Dish {
 const photos = import.meta.glob<string>('../../assets/images/dishes/*.webp', { eager: true, import: 'default' });
 export const photoUrl = (key: string): string | undefined => photos[`../../assets/images/dishes/${key}.webp`];
 
+/** A dish's photo: one uploaded in the admin, else one shipped with the site, else none. */
+export const dishImage = (d: { photoUrl: string | null; photo: string | null }): string | undefined =>
+  d.photoUrl ?? (d.photo ? photoUrl(d.photo) : undefined);
+
 /**
  * Turns an API dish into what components use. Photo: one uploaded in the admin, else one shipped with
  * the site. Alt text: the dish's own, else (for a shipped Commons photo) the credit's description of
@@ -46,7 +50,7 @@ export function toDish(d: PublicDish): Dish {
     priceCentavos: d.priceCentavos,
     available: d.available,
     photo: d.photoUrl ? null : d.photo,
-    image: d.photoUrl ?? (d.photo ? photoUrl(d.photo) : undefined),
+    image: dishImage(d),
     copy: { en: withAlt('en'), fil: withAlt('fil') },
   };
 }

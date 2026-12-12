@@ -5,12 +5,16 @@ import { DishPhoto } from './DishPhoto';
 import { DishPrice } from './DishPrice';
 import { useLang } from '../i18n/lang';
 import { labels } from '../i18n/labels';
+import { useMenu } from '../ui/menu';
 import styles from './DishModal.module.css';
 
 type Props = { dish: Dish | null; onClose: () => void; onReserve: () => void };
 
-export function DishModal({ dish, onClose, onReserve }: Props) {
+export function DishModal({ dish: opened, onClose, onReserve }: Props) {
   const { lang } = useLang();
+  // The latest version of the opened dish, so a menu refresh updates its price and sold-out badge.
+  const { dishes } = useMenu();
+  const dish = (opened && dishes.find((d) => d.id === opened.id)) ?? opened;
   const copy = dish?.copy[lang];
   return (
     <Modal open={!!dish} onClose={onClose} title={<span className={styles.name}>{dish?.name}</span>}>
@@ -22,7 +26,9 @@ export function DishModal({ dish, onClose, onReserve }: Props) {
           <DishPrice dish={dish} />
           <p>{copy.summary}</p>
           {copy.story.map((text, idx) => (
-            <p key={idx}>{text}</p>
+            <p key={idx} className={styles.story}>
+              {text}
+            </p>
           ))}
           <h3 className={styles.sub}>{labels.keyIngredients[lang]}</h3>
           <ul className={styles.tags}>

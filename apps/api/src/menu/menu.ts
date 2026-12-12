@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { AdminDish, AdminMenuItem, PublicDish } from '@lutong-bahay/shared/api';
 import type { CategoryId } from '@lutong-bahay/shared/categories';
-import { dishSlug, MENU_SEED, type DishCopyByLang } from '@lutong-bahay/shared/menu';
+import { dishSlug, hasAnyText, MENU_SEED, type DishCopyByLang } from '@lutong-bahay/shared/menu';
 import { audit } from '../audit.ts';
 import type { Db, Tx } from '../db/client.ts';
 import { menuItem } from '../db/schema.ts';
@@ -31,7 +31,7 @@ export async function seedMenu(db: Db): Promise<{ added: number; filled: number 
   const addedIds = new Set(added.map((r) => r.id));
 
   // Content for dishes that existed before dishes had content (e.g. seeded with a price only).
-  let filled = 0;
+  const filledIds = new Set<string>();
   for (const row of rows) {
     if (addedIds.has(row.id)) continue;
     const [updated] = await db
@@ -39,17 +39,21 @@ export async function seedMenu(db: Db): Promise<{ added: number; filled: number 
       .set({ copy: row.copy, photo: sql`coalesce(${menuItem.photo}, ${row.photo})` })
       .where(and(eq(menuItem.id, row.id), isNull(menuItem.copy)))
       .returning({ id: menuItem.id });
-    if (updated) filled++;
+    if (updated) filledIds.add(updated.id);
   }
 
-  // Signature dishes from the starting menu, only in categories that don't have one yet.
-  for (const m of MENU_SEED.filter((d) => d.signature)) {
+  // Signature flags, only for dishes this run just added or filled in: on any other dish the
+  // signature is the owner's choice (including choosing none), so it's left alone. The check uses the
+  // dish's current category, which can't collide with the one-signature-per-category rule.
+  for (const m of MENU_SEED.filter((d) => d.signature && (addedIds.has(d.id) || filledIds.has(d.id)))) {
     await db.execute(sql`
       update ${menuItem} set signature = true
        where ${menuItem.id} = ${m.id}
-         and not exists (select 1 from ${menuItem} other where other.category = ${m.category} and other.signature)`);
+         and not exists (
+           select 1 from ${menuItem} other
+            where other.category = ${menuItem.category} and other.signature and other.id <> ${menuItem.id})`);
   }
-  return { added: added.length, filled };
+  return { added: added.length, filled: filledIds.size };
 }
 
 // ─── Reading ───────────────────────────────────────────────────────────────────────────────
@@ -64,9 +68,6 @@ export async function findDish(db: Db, id: string) {
 }
 
 
-const hasFilipino = (copy: DishCopyByLang | null) =>
-  !!copy?.fil && Object.values(copy.fil).some((v) => (Array.isArray(v) ? v.length > 0 : !!v?.trim()));
-
 export const menuView = (m: MenuItemRow): AdminMenuItem => ({
   id: m.id,
   name: m.name,
@@ -79,7 +80,7 @@ export const menuView = (m: MenuItemRow): AdminMenuItem => ({
   photoUrl: m.photoId ? photoPath(m.photoId) : null,
   photo: m.photo,
   hasCopy: !!m.copy,
-  hasFilipino: hasFilipino(m.copy),
+  hasFilipino: hasAnyText(m.copy?.fil),
 });
 
 export const dishView = (m: MenuItemRow): AdminDish => ({ ...menuView(m), copy: m.copy });
@@ -113,8 +114,17 @@ export interface DishFields {
   copy: DishCopyByLang;
 }
 
+/**
+ * Serialises changes that read-then-write shared state (a category's signature, a new dish's id), so
+ * two requests at once (double-click, two tabs) take turns instead of one failing. Released at commit.
+ */
+async function lock(tx: Tx, key: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
+}
+
 /** Makes `id` the only signature dish of `category` (the old one stops being featured). */
 async function claimSignature(tx: Tx, category: string, id: string) {
+  await lock(tx, `menu-signature:${category}`);
   await tx
     .update(menuItem)
     .set({ signature: false })
@@ -124,6 +134,7 @@ async function claimSignature(tx: Tx, category: string, id: string) {
 /** A free id for a new dish, from its name: "sinigang-na-hipon", then "-2", "-3", … if taken. */
 async function freeId(tx: Tx, name: string): Promise<string> {
   const base = dishSlug(name);
+  await lock(tx, `menu-id:${base}`);
   const taken = new Set(
     (await tx.select({ id: menuItem.id }).from(menuItem).where(sql`${menuItem.id} = ${base} or ${menuItem.id} like ${base + '-%'}`)).map(
       (r) => r.id,

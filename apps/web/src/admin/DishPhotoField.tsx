@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AdminDish } from '@lutong-bahay/shared/api';
-import { photoUrl } from '../data/dishes';
+import { dishImage } from '../data/dishes';
 import { api, type ApiError } from '../lib/api';
 import styles from './admin.module.css';
 
@@ -9,9 +9,16 @@ const MAX_BYTES = 12 * 1024 * 1024;
 
 /**
  * The dish's photo in the editor: pick a file, preview it, upload. The server crops it to the dish
- * card's shape and compresses it, so any phone photo works.
+ * card's shape and compresses it, so any phone photo works. Uploads are saved straight away.
  */
-export function DishPhotoField({ dish, onChange }: { dish: AdminDish | null; onChange: (dish: AdminDish) => void }) {
+export function DishPhotoField({
+  dish,
+  onChange,
+}: {
+  dish: AdminDish | null;
+  /** `uploaded` is true for a new photo (false when one was removed). */
+  onChange: (dish: AdminDish, uploaded: boolean) => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -23,28 +30,30 @@ export function DishPhotoField({ dish, onChange }: { dish: AdminDish | null; onC
 
   if (!dish) return <p className={styles.muted}>Save the dish first, then add its photo here.</p>;
 
-  const current = dish.photoUrl ?? (dish.photo ? photoUrl(dish.photo) : undefined);
+  const current = dishImage(dish);
+
+  const reset = () => {
+    setFile(null);
+    setPreview(null);
+  };
 
   const choose = (f: File | undefined) => {
     setError(null);
+    // Clear the input so choosing the same file again (e.g. after a refusal) still counts as a choice.
+    if (input.current) input.current.value = '';
     if (!f) return;
-    if (!TYPES.includes(f.type)) return setError('Please choose a JPEG, PNG or WebP photo.');
+    // Some phones report no type; the server then checks the file's contents.
+    if (f.type && !TYPES.includes(f.type)) return setError('Please choose a JPEG, PNG or WebP photo.');
     if (f.size > MAX_BYTES) return setError('That photo is over 12 MB. Please choose a smaller one.');
     setFile(f);
     setPreview(URL.createObjectURL(f));
   };
 
-  const reset = () => {
-    setFile(null);
-    setPreview(null);
-    if (input.current) input.current.value = '';
-  };
-
-  const run = async (request: () => Promise<{ dish: AdminDish }>) => {
+  const run = async (request: () => Promise<{ dish: AdminDish }>, uploaded: boolean) => {
     setBusy(true);
     setError(null);
     try {
-      onChange((await request()).dish);
+      onChange((await request()).dish, uploaded);
       reset();
     } catch (err) {
       setError((err as ApiError).message);
@@ -66,17 +75,16 @@ export function DishPhotoField({ dish, onChange }: { dish: AdminDish | null; onC
       <div className={styles.editor}>
         <label className={styles.secondary}>
           {current ? 'Choose a new photo' : 'Choose a photo'}
-          <input
-            ref={input}
-            type="file"
-            accept={TYPES.join(',')}
-            className="visually-hidden"
-            onChange={(e) => choose(e.target.files?.[0])}
-          />
+          <input ref={input} type="file" accept={TYPES.join(',')} className="visually-hidden" onChange={(e) => choose(e.target.files?.[0])} />
         </label>
         {file && (
           <div className={styles.rowActions}>
-            <button type="button" className={styles.primary} disabled={busy} onClick={() => run(() => api(`/admin/menu/${dish.id}/photo`, { method: 'PUT', file }))}>
+            <button
+              type="button"
+              className={styles.primary}
+              disabled={busy}
+              onClick={() => run(() => api(`/admin/menu/${dish.id}/photo`, { method: 'PUT', file }), true)}
+            >
               {busy ? 'Uploading…' : 'Upload photo'}
             </button>
             <button type="button" className={styles.linkButton} onClick={reset}>
@@ -89,12 +97,15 @@ export function DishPhotoField({ dish, onChange }: { dish: AdminDish | null; onC
             type="button"
             className={styles.linkButton}
             disabled={busy}
-            onClick={() => window.confirm('Remove this photo?') && run(() => api(`/admin/menu/${dish.id}/photo`, { method: 'DELETE' }))}
+            onClick={() => window.confirm('Remove this photo?') && run(() => api(`/admin/menu/${dish.id}/photo`, { method: 'DELETE' }), false)}
           >
             Remove uploaded photo
           </button>
         )}
-        <span className={styles.hint}>JPEG, PNG or WebP, up to 12 MB. A landscape photo of the plate works best.</span>
+        <span className={styles.hint}>
+          JPEG, PNG or WebP, at least 300 × 300 pixels, up to 12 MB. A landscape photo of the plate works best. Uploading saves it
+          straight away.
+        </span>
         {error && (
           <span className={styles.error} role="alert">
             {error}

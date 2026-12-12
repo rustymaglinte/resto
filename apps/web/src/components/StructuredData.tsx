@@ -6,7 +6,7 @@ import { DAY_NAMES, restaurant } from '@lutong-bahay/shared/restaurant';
 
 /** schema.org Restaurant data so search engines can show hours, address and menu. */
 export function StructuredData() {
-  const { dishesIn } = useMenu();
+  const { dishesIn, status } = useMenu();
   const a = restaurant.address;
   const data = {
     '@context': 'https://schema.org',
@@ -31,16 +31,19 @@ export function StructuredData() {
       h ? [{ '@type': 'OpeningHoursSpecification', dayOfWeek: DAY_NAMES[i], opens: h.open, closes: h.close }] : [],
     ),
     sameAs: Object.values(restaurant.social),
-    hasMenu: {
-      '@type': 'Menu',
-      url: absoluteUrl('/menu'),
-      hasMenuSection: categories.map((c) => ({
-        '@type': 'MenuSection',
-        name: c.name.en,
-        url: absoluteUrl(`/menu/${c.id}`),
-        hasMenuItem: dishesIn(c.id).map((d) => ({ '@type': 'MenuItem', name: d.name, description: d.copy.en.summary })),
-      })),
-    },
+    // The menu only once it has loaded: never a list of empty sections while the API is slow or down.
+    ...(status === 'ready' && {
+      hasMenu: {
+        '@type': 'Menu',
+        url: absoluteUrl('/menu'),
+        hasMenuSection: categories.map((c) => ({
+          '@type': 'MenuSection',
+          name: c.name.en,
+          url: absoluteUrl(`/menu/${c.id}`),
+          hasMenuItem: dishesIn(c.id).map((d) => ({ '@type': 'MenuItem', name: d.name, description: d.copy.en.summary })),
+        })),
+      },
+    }),
   };
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;
 }

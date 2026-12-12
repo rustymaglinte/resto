@@ -22,7 +22,9 @@ export function photosRouter(db: Db): Router {
       res.status(404).json({ error: 'Photo not found.' });
       return;
     }
-    res.set({ 'Content-Type': photo.contentType, 'Cache-Control': 'public, max-age=31536000, immutable' });
+    // Browsers keep it for a year (a new upload gets a new URL); `private` keeps shared caches from
+    // holding on to a photo the owner has removed.
+    res.set({ 'Content-Type': photo.contentType, 'Cache-Control': 'private, max-age=31536000, immutable' });
     res.send(photo.data);
   });
   return router;
@@ -41,13 +43,24 @@ export function publicMenuRouter(db: Db): Router {
 
 // ─── Validation ────────────────────────────────────────────────────────────────────────────
 
-const text = (max: number) => z.string().trim().max(max);
-const paragraphs = z.array(text(L.paragraph).min(1)).max(L.storyParagraphs, `At most ${L.storyParagraphs} paragraphs.`);
-const ingredients = z.array(text(L.ingredient).min(1)).max(L.ingredients, `At most ${L.ingredients} ingredients.`);
+/** Control characters (e.g. NUL, which Postgres refuses) are removed; line breaks and tabs are kept. */
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+const text = (max: number, message = `Keep this under ${max} characters.`) =>
+  z
+    .string()
+    .transform((s) => s.replace(CONTROL, '').trim())
+    .pipe(z.string().max(max, message));
+const paragraphs = z
+  .array(text(L.paragraph, `Each paragraph can be at most ${L.paragraph} characters.`).pipe(z.string().min(1)))
+  .max(L.storyParagraphs, `At most ${L.storyParagraphs} paragraphs.`);
+const ingredients = z
+  .array(text(L.ingredient, `Each ingredient can be at most ${L.ingredient} characters (one per line).`).pipe(z.string().min(1)))
+  .max(L.ingredients, `At most ${L.ingredients} ingredients.`);
 
 const englishCopy = z.object({
   alt: text(L.alt).default(''),
-  summary: text(L.summary).min(L.summaryMin, `Write at least ${L.summaryMin} characters.`),
+  summary: text(L.summary).pipe(z.string().min(L.summaryMin, `Write at least ${L.summaryMin} characters.`)),
   story: paragraphs.default([]),
   ingredients: ingredients.min(1, 'List at least one ingredient.'),
   pairsWith: text(L.pairsWith).default(''),
@@ -63,7 +76,7 @@ const copySchema = z.object({ en: englishCopy, fil: filipinoCopy });
 const price = z.number().int().min(1, 'The price must be at least ₱0.01.').max(MAX_AMOUNT);
 /** A dish's fields with no defaults, so a partial update only contains what was actually sent. */
 const dishFields = z.object({
-  name: text(L.name).min(2, 'Name must be at least 2 characters.'),
+  name: text(L.name).pipe(z.string().min(2, 'Name must be at least 2 characters.')),
   category: z.enum(CATEGORY_IDS),
   // At least ₱0.01: a ₱0 order can't be paid. Give something away by voiding its line instead (logged).
   priceCentavos: price,

@@ -1,25 +1,34 @@
-import { useId, type InputHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import styles from './admin.module.css';
 
-type Props = InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hint?: string };
+interface Common {
+  label: string;
+  error?: string;
+  hint?: string;
+  /**
+   * Announce the error to screen readers as it appears (default). Forms that move focus to the first
+   * invalid field and show one summary message turn this off, so a failed save isn't a burst of alerts.
+   */
+  announce?: boolean;
+}
 
-/** Labelled input with an accessible error message. */
-export function Field({ label, error, hint, ...input }: Props) {
+/** Label, control and note/error, wired together for screen readers. */
+function FieldShell({
+  label,
+  error,
+  hint,
+  announce = true,
+  children,
+}: Common & { children: (a11y: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode }) {
   const id = useId();
   const noteId = `${id}-note`;
   const note = error ?? hint;
   return (
     <div className={styles.field}>
       <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={note ? noteId : undefined}
-        {...input}
-      />
+      {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': note ? noteId : undefined })}
       {note && (
-        // Admin forms don't move focus to the first error, so errors announce themselves.
-        <span id={noteId} className={error ? styles.error : styles.hint} role={error ? 'alert' : undefined}>
+        <span id={noteId} className={error ? styles.error : styles.hint} role={error && announce ? 'alert' : undefined}>
           {note}
         </span>
       )}
@@ -27,22 +36,12 @@ export function Field({ label, error, hint, ...input }: Props) {
   );
 }
 
-type AreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; error?: string; hint?: string };
+/** Labelled input with an accessible error message. */
+export function Field({ label, error, hint, announce, ...input }: Common & InputHTMLAttributes<HTMLInputElement>) {
+  return <FieldShell {...{ label, error, hint, announce }}>{(a11y) => <input {...a11y} {...input} />}</FieldShell>;
+}
 
 /** Labelled multi-line text box, same behaviour as Field. */
-export function TextArea({ label, error, hint, ...area }: AreaProps) {
-  const id = useId();
-  const noteId = `${id}-note`;
-  const note = error ?? hint;
-  return (
-    <div className={styles.field}>
-      <label htmlFor={id}>{label}</label>
-      <textarea id={id} aria-invalid={error ? true : undefined} aria-describedby={note ? noteId : undefined} {...area} />
-      {note && (
-        <span id={noteId} className={error ? styles.error : styles.hint} role={error ? 'alert' : undefined}>
-          {note}
-        </span>
-      )}
-    </div>
-  );
+export function TextArea({ label, error, hint, announce, ...area }: Common & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <FieldShell {...{ label, error, hint, announce }}>{(a11y) => <textarea {...a11y} {...area} />}</FieldShell>;
 }

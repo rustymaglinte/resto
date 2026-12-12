@@ -571,7 +571,8 @@
   margin-bottom: 0.75rem;
   color: var(--text);
 }
-.orderHead {
+.orderHead,
+.pageHead {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
