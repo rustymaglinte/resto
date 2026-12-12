@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-// Unit tests run without the Cloudflare plugin (pure logic and data checks).
+// Each workspace has its own vitest.config.ts; `npm test` at the root runs them all.
 export default defineConfig({
-  test: { include: ['src/**/*.test.ts'] },
+  test: { projects: ['apps/*', 'packages/*'] },
 });

@@ -1,7 +1,7 @@
 import { dishesIn } from '../data/dishes';
 import { categories } from '../data/categories';
 import { absoluteUrl, SITE_URL } from '../data/site';
-import { DAY_NAMES, restaurant } from '../data/restaurant';
+import { DAY_NAMES, restaurant } from '@lutong-bahay/shared/restaurant';
 
 
 /** schema.org Restaurant data so search engines can show hours, address and menu. */

@@ -1,4 +1,4 @@
-import { formatTime, restaurant } from '../data/restaurant';
+import { formatTime, restaurant } from './restaurant.ts';
 
 // Reservation rules, kept free of React so they can be unit-tested (see reservation.test.ts).
 

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { formatTime, restaurant, telHref } from '../data/restaurant';
+import { formatTime, restaurant, telHref } from '@lutong-bahay/shared/restaurant';
 import {
   addDays,
   buildMailto,
@@ -12,7 +12,7 @@ import {
   validate,
   type Errors,
   type Form,
-} from '../lib/reservation';
+} from '@lutong-bahay/shared/reservation';
 import { Button } from './Button';
 import { Modal } from './Modal';
 import styles from './ReservationModal.module.css';

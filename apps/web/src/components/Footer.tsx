@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { fullAddress, telHref, restaurant } from '../data/restaurant';
+import { fullAddress, telHref, restaurant } from '@lutong-bahay/shared/restaurant';
 import { Button } from './Button';
 import { FacebookIcon, InstagramIcon, MailIcon, TiktokIcon } from './Icons';
 import styles from './Footer.module.css';

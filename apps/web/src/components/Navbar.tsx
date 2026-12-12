@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ButtonLink } from './Button';
 import { LangToggle } from './LangToggle';
-import { restaurant } from '../data/restaurant';
+import { restaurant } from '@lutong-bahay/shared/restaurant';
 import styles from './Navbar.module.css';
 import { cx } from '../ui/cx';
 import { useScrollLock } from '../ui/useScrollLock';

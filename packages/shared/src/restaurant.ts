@@ -73,10 +73,6 @@ export function hoursProblems(hours: readonly DayHours[] = restaurant.hours): st
   return problems;
 }
 
-if (import.meta.env.DEV) {
-  for (const p of hoursProblems()) console.error(`[restaurant.ts] ${p}`);
-}
-
 export function formatTime(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
   const suffix = h >= 12 ? 'PM' : 'AM';

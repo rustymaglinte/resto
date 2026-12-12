@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildMailto, EMPTY, restaurantNow, slotsFor, validate, type Form } from './reservation';
+import { buildMailto, EMPTY, restaurantNow, slotsFor, validate, type Form } from './reservation.ts';
 
 // Fixed clock: Friday 2026-12-11, 12:00 UTC = 20:00 in Manila (UTC+8).
 const FRIDAY_8PM_MANILA = new Date('2026-12-11T12:00:00Z');

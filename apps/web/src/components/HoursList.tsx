@@ -1,4 +1,4 @@
-import { hoursSummary } from '../data/restaurant';
+import { hoursSummary } from '@lutong-bahay/shared/restaurant';
 import { cx } from '../ui/cx';
 import styles from './HoursList.module.css';
 

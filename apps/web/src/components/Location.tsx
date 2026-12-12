@@ -1,5 +1,5 @@
 import { locationContent } from '../data/content';
-import { fullAddress, telHref, restaurant } from '../data/restaurant';
+import { fullAddress, telHref, restaurant } from '@lutong-bahay/shared/restaurant';
 import { useReveal } from '../hooks/useReveal';
 import { Arrow } from './Button';
 import { Rosemary } from './Rosemary';

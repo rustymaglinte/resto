@@ -10,6 +10,11 @@ import { MenuPage } from './pages/MenuPage';
 import { CategoryPage } from './pages/CategoryPage';
 import { CreditsPage } from './pages/CreditsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { hoursProblems } from '@lutong-bahay/shared/restaurant';
+
+if (import.meta.env.DEV) {
+  for (const p of hoursProblems()) console.error(`[restaurant.ts] ${p}`);
+}
 
 const router = createBrowserRouter([
   {
