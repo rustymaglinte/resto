@@ -47,10 +47,10 @@ await sharp('design/photo_reference.png')
   .toFile('public/og-image.jpg');
 console.log('public/og-image.jpg  1200x630');
 
-// Second pass: Wikimedia Commons dish photos (see design/source-images/commons/credits.json
+// Second pass: Wikimedia Commons dish photos (see src/data/photo-credits.json
 // for attribution). Cropped to 710x650 (2x the 355x325 dish card).
 const COMMONS = path.join(SRC, 'commons');
-const credits = JSON.parse(await readFile(path.join(COMMONS, 'credits.json'), 'utf8'));
+const credits = JSON.parse(await readFile('src/data/photo-credits.json', 'utf8'));
 const exists = (p) => access(p).then(() => true, () => false);
 
 for (const entry of credits) {

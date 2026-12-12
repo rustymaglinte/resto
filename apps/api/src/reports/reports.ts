@@ -4,6 +4,9 @@ import type { Db } from '../db/client.ts';
 import { orderItem, payment, posOrder, user } from '../db/schema.ts';
 import { manilaDate } from '../orders/orders.ts';
 
+// Sums are bigint: Postgres integers stop at ₱21,474,836.47, which a year of sales passes easily.
+// (Counts stay int.)
+
 /**
  * Sales are counted on the Manila date the order was paid. An order that was paid and later voided
  * is not a sale; it's reported separately under `voidedAfterPayment`.
@@ -15,12 +18,12 @@ export async function salesReport(db: Db, from: string, to: string) {
   const inRange = paidBetween(from, to);
 
   const [totals] = await db
-    .select({ orders: sql<number>`count(*)::int`, totalCentavos: sql<number>`coalesce(sum(${posOrder.totalCentavos}), 0)::int` })
+    .select({ orders: sql<number>`count(*)::int`, totalCentavos: sql<number>`coalesce(sum(${posOrder.totalCentavos}), 0)::bigint`.mapWith(Number) })
     .from(posOrder)
     .where(and(eq(posOrder.status, 'paid'), inRange));
 
   const [voided] = await db
-    .select({ orders: sql<number>`count(*)::int`, totalCentavos: sql<number>`coalesce(sum(${posOrder.totalCentavos}), 0)::int` })
+    .select({ orders: sql<number>`count(*)::int`, totalCentavos: sql<number>`coalesce(sum(${posOrder.totalCentavos}), 0)::bigint`.mapWith(Number) })
     .from(posOrder)
     .where(and(eq(posOrder.status, 'void'), inRange));
 
@@ -28,7 +31,7 @@ export async function salesReport(db: Db, from: string, to: string) {
     .select({
       date: manilaDate(posOrder.paidAt),
       orders: sql<number>`count(*)::int`,
-      totalCentavos: sql<number>`sum(${posOrder.totalCentavos})::int`,
+      totalCentavos: sql<number>`sum(${posOrder.totalCentavos})::bigint`.mapWith(Number),
     })
     .from(posOrder)
     .where(and(eq(posOrder.status, 'paid'), inRange))
@@ -39,7 +42,7 @@ export async function salesReport(db: Db, from: string, to: string) {
     .select({
       method: payment.method,
       payments: sql<number>`count(*)::int`,
-      amountCentavos: sql<number>`sum(${payment.amountCentavos})::int`,
+      amountCentavos: sql<number>`sum(${payment.amountCentavos})::bigint`.mapWith(Number),
     })
     .from(payment)
     .innerJoin(posOrder, eq(posOrder.id, payment.orderId))
@@ -54,14 +57,14 @@ export async function salesReport(db: Db, from: string, to: string) {
     .select({
       menuItemId: orderItem.menuItemId,
       name: sql<string>`max(${orderItem.name})`,
-      quantity: sql<number>`sum(${orderItem.quantity})::int`,
-      totalCentavos: sql<number>`sum(${orderItem.quantity} * ${orderItem.unitPriceCentavos})::int`,
+      quantity: sql<number>`sum(${orderItem.quantity})::bigint`.mapWith(Number),
+      totalCentavos: sql<number>`sum(${orderItem.quantity}::bigint * ${orderItem.unitPriceCentavos})::bigint`.mapWith(Number),
     })
     .from(orderItem)
     .innerJoin(posOrder, eq(posOrder.id, orderItem.orderId))
     .where(and(eq(posOrder.status, 'paid'), inRange))
     .groupBy(orderItem.menuItemId)
-    .orderBy(sql`4 desc`);
+    .orderBy(sql`sum(${orderItem.quantity}::bigint * ${orderItem.unitPriceCentavos}) desc`);
 
   return { from, to, totals, voidedAfterPayment: voided, byDay, byMethod, byItem };
 }

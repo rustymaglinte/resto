@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import { toNodeHandler } from 'better-auth/node';
 import { CLIENT_IP_HEADER } from './auth/auth.ts';
 import type { Auth } from './auth/auth.ts';
+import { authGate } from './auth/gate.ts';
 import { sameOriginWrites } from './auth/middleware.ts';
 import type { Db } from './db/client.ts';
 import { adminMenuRouter, publicMenuRouter } from './menu/routes.ts';
@@ -44,12 +45,9 @@ export function createApp(deps: AppDeps) {
     next();
   });
 
-  // Better Auth's built-in admin endpoints stay closed: account management goes through
-  // /api/staff, which adds our rules (e.g. the owner account can't be changed).
-  app.use('/api/auth/admin', (_req, res) => {
-    res.status(404).json({ error: 'Not found' });
-  });
-  // Better Auth reads the raw request body itself, so it's mounted before express.json().
+  // Better Auth reads the raw request body itself, so it's mounted before express.json(), behind a
+  // gate that allows only the endpoints the site uses and caps the body size (see auth/gate.ts).
+  app.use('/api/auth', authGate());
   app.all('/api/auth/{*path}', toNodeHandler(deps.auth));
 
   app.use(express.json({ limit: '100kb' }));

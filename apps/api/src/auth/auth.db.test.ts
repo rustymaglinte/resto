@@ -148,6 +148,20 @@ describe('/api/staff (owner only)', () => {
 });
 
 describe('own account', () => {
+  it('cannot be renamed by its user, so the names in order and reservation history stay true', async () => {
+    await createStaff();
+    const staff = await signedIn(app, STAFF.email, STAFF.password);
+    const res = await staff.post('/api/auth/update-user').set('Origin', SITE_URL).send({ name: OWNER.name });
+    expect(res.status).toBe(404);
+    expect((await staff.get('/api/auth/get-session')).body.user.name).toBe(STAFF.name);
+  });
+
+  it('can still sign out', async () => {
+    const owner = await signedIn(app, OWNER.email, OWNER.password);
+    expect((await owner.post('/api/auth/sign-out').set('Origin', SITE_URL).send({})).status).toBe(200);
+    expect((await owner.get('/api/auth/get-session')).body).toBeNull();
+  });
+
   it('staff can change their own password', async () => {
     await createStaff();
     const staff = await signedIn(app, STAFF.email, STAFF.password);

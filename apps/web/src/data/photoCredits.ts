@@ -1,5 +1,7 @@
 // Attribution for dish photos sourced from Wikimedia Commons (required by their CC BY / CC BY-SA licenses).
-// Generated alongside the images: design/source-images/commons/credits.json
+// Data: photo-credits.json (next to this file), also read by scripts/process-images.mjs.
+// It lives in src/ (not design/) because it ships with the site.
+import credits from './photo-credits.json';
 
 export interface PhotoCredit {
   id: string;
@@ -13,14 +15,8 @@ export interface PhotoCredit {
   crop?: string;
 }
 
-// Glob instead of a plain import so the site still builds before any Commons photo exists.
-const found = import.meta.glob<PhotoCredit[]>('../../design/source-images/commons/credits.json', {
-  eager: true,
-  import: 'default',
-});
-
 /**
- * credits.json is third-party metadata, so its links are only used if they point at the expected
+ * photo-credits.json is third-party metadata, so its links are only used if they point at the expected
  * sites over https. Old http:// license links are upgraded; anything else is dropped (rendered as text).
  */
 const TRUSTED_HOSTS = ['commons.wikimedia.org', 'creativecommons.org'];
@@ -35,7 +31,7 @@ function safeUrl(raw: string): string {
   }
 }
 
-export const photoCredits: PhotoCredit[] = (Object.values(found)[0] ?? []).map((c) => ({
+export const photoCredits: PhotoCredit[] = (credits as PhotoCredit[]).map((c) => ({
   ...c,
   pageUrl: safeUrl(c.pageUrl),
   licenseUrl: safeUrl(c.licenseUrl),

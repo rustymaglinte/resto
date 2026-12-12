@@ -39,6 +39,14 @@ describe('menu prices', () => {
 });
 
 describe('photo credits', () => {
+  it('are loaded, and every Commons photo in use has one (CC licenses require attribution)', () => {
+    expect(photoCredits.length).toBeGreaterThan(0);
+    for (const c of photoCredits) {
+      expect(c.pageUrl, `${c.id} pageUrl`).not.toBe('');
+      expect(c.licenseUrl, `${c.id} licenseUrl`).not.toBe('');
+    }
+  });
+
   it('only uses licenses that allow commercial use', () => {
     for (const c of photoCredits) expect(c.license, c.id).toMatch(/^(CC0|CC BY(-SA)? \d\.\d|Public domain)$/);
   });

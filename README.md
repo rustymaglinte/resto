@@ -56,7 +56,7 @@ Opening hours drive the footer, the Location section, search-engine data **and**
 | `/` | Home: hero, Our Story, **signature dishes** (one per category, marked `signature: true`), location |
 | `/menu` | Category tiles |
 | `/menu/<category>` | That category's dishes, with tabs to switch category |
-| `/credits` | Photo credits for Creative Commons images |
+| `/credits` | Photo credits for Creative Commons images (data: `apps/web/src/data/photo-credits.json`; required by the photos' licenses) |
 | `/reservation/<code>` | A guest's booking status, looked up by the reference code they get after booking |
 | `/admin` | Admin area (sign-in required, English only, hidden from search engines) |
 
@@ -77,7 +77,7 @@ To add a dish: add it with a starting price to `packages/shared/src/menu.ts` (sa
 | Endpoint | |
 | --- | --- |
 | `GET /api/health` | `200 {"status":"ok","db":"ok"}`, or `503` when the database is unreachable |
-| `/api/auth/*` | Better Auth: sign in/out, session, change own password. Sign-up and its built-in admin endpoints are disabled |
+| `/api/auth/*` | Better Auth, limited to exactly four endpoints: `sign-in/email`, `sign-out`, `get-session`, `change-password` (allow-list in `apps/api/src/auth/gate.ts`; bodies over 16 KB are refused). Everything else Better Auth offers, including sign-up, renaming yourself and its admin API, is closed |
 | `POST /api/reservations` | Public: book a table. Checked with the same rules as the form; saved as *pending*; returns the reference code. Rate-limited (10 per 10 min per IP) |
 | `GET /api/reservations/:code` | Public: status page data (first name, date, time, guests, status; no contact details) |
 | `/api/admin/reservations` | Owner and staff: pending list, bookings by date, status changes, internal notes, history (see `apps/api/src/reservations/routes.ts`) |

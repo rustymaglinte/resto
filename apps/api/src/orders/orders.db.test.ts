@@ -266,6 +266,19 @@ describe('reports (owner only)', () => {
     expect(itemLines[2]).toMatch(/^2,paid,.*,turon,Turon,1,125\.00,125\.00,"no sugar, please"$/);
   });
 
+  it('adds up totals beyond ₱21.47M (the 32-bit limit) exactly', async () => {
+    await patch(owner, '/api/admin/menu/seafood-special', { priceCentavos: 100_000_000 }).expect(200); // ₱1,000,000
+    for (let i = 0; i < 22; i++) {
+      await paidOrder([['seafood-special', 1]], [{ method: 'card', amount: 100_000_000 }]);
+    }
+    const res = await owner.get(`/api/admin/reports/sales?from=${today()}&to=${today()}`);
+    expect(res.status).toBe(200);
+    expect(res.body.totals).toEqual({ orders: 22, totalCentavos: 2_200_000_000 });
+    expect(res.body.byMethod.find((m: { method: string }) => m.method === 'card').amountCentavos).toBe(2_200_000_000);
+    expect(res.body.byItem[0]).toMatchObject({ quantity: 22, totalCentavos: 2_200_000_000 });
+    expect(res.body.byDay[0].totalCentavos).toBe(2_200_000_000);
+  });
+
   it('validates the date range', async () => {
     expect((await owner.get('/api/admin/reports/sales?from=2026-12-10&to=2026-12-01')).status).toBe(400);
     expect((await owner.get('/api/admin/reports/sales?from=2024-01-01&to=2026-12-01')).status).toBe(400);
