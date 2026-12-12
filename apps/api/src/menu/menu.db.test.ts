@@ -4,7 +4,8 @@ import request from 'supertest';
 import { and, eq, sql } from 'drizzle-orm';
 import type { AdminDish, PublicDish } from '@lutong-bahay/shared/api';
 import { createOwner } from '../auth/accounts.ts';
-import { auditLog, menuItem } from '../db/schema.ts';
+import sharp from 'sharp';
+import { auditLog, dishPhoto, menuItem } from '../db/schema.ts';
 import { dbApp, resetAuthTables, resetOrders, signedIn, SITE_URL } from '../test/helpers.ts';
 import { seedMenu } from './menu.ts';
 
@@ -166,5 +167,64 @@ describe('admin: adding and editing dishes', () => {
     expect(dish.copy?.fil?.summary).toMatch(/^Sugpo/);
     expect(dish.hasFilipino).toBe(true);
     expect((await owner.get('/api/admin/menu/nope')).status).toBe(404);
+  });
+});
+
+describe('admin: dish photos (stored in the database)', () => {
+  /** A real photo-sized JPEG, generated for the test. */
+  const jpeg = (color = '#c0392b') =>
+    sharp({ create: { width: 2400, height: 1600, channels: 3, background: color } }).jpeg({ quality: 90 }).toBuffer();
+  const upload = (agent: Agent, id: string, body: Buffer, type = 'image/jpeg') =>
+    agent.put(`/api/admin/menu/${id}/photo`).set('Origin', SITE_URL).set('Content-Type', type).send(body);
+
+  it('stores an upload as a compact WebP cropped to the dish card, and serves it with long caching', async () => {
+    const original = await jpeg();
+    const res = await upload(owner, 'beef-tapa', original);
+    expect(res.status).toBe(200);
+    const url = res.body.dish.photoUrl as string;
+    expect(url).toMatch(/^\/api\/photos\/[0-9a-f-]{36}\.webp$/);
+
+    const served = await request(app).get(url).buffer(true).parse((r, done) => {
+      const chunks: Buffer[] = [];
+      r.on('data', (c: Buffer) => chunks.push(c));
+      r.on('end', () => done(null, Buffer.concat(chunks)));
+    });
+    expect(served.status).toBe(200);
+    expect(served.headers['content-type']).toBe('image/webp');
+    expect(served.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    const meta = await sharp(served.body as Buffer).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(['webp', 710, 650]);
+    expect((served.body as Buffer).length).toBeLessThan(original.length);
+
+    expect(find(await publicMenu(), 'beef-tapa')?.photoUrl).toBe(url); // the website uses it
+    const [entry] = await db.select().from(auditLog).where(and(eq(auditLog.action, 'menu.photo'), eq(auditLog.entityId, 'beef-tapa')));
+    expect(entry.details).toMatchObject({ from: null });
+  });
+
+  it('replaces the previous upload (and deletes it), and can remove the upload', async () => {
+    const first = (await upload(owner, 'beef-tapa', await jpeg('#c0392b'))).body.dish.photoUrl as string;
+    const second = (await upload(owner, 'beef-tapa', await jpeg('#27ae60'))).body.dish.photoUrl as string;
+    expect(second).not.toBe(first);
+    expect((await request(app).get(first)).status).toBe(404);
+    expect(await db.select({ id: dishPhoto.id }).from(dishPhoto).where(eq(dishPhoto.menuItemId, 'beef-tapa'))).toHaveLength(1);
+
+    const removed = await owner.delete('/api/admin/menu/beef-tapa/photo').set('Origin', SITE_URL);
+    expect(removed.body.dish).toMatchObject({ photoUrl: null, photo: 'beef-tapa' }); // back to the photo shipped with the site
+    expect((await request(app).get(second)).status).toBe(404);
+  });
+
+  it('refuses files that are not photos, oversized uploads, and staff', async () => {
+    expect((await upload(owner, 'beef-tapa', Buffer.from('definitely not a jpeg'))).status).toBe(400);
+    expect((await upload(owner, 'beef-tapa', Buffer.from('hello'), 'text/plain')).status).toBe(400);
+    expect((await upload(owner, 'beef-tapa', Buffer.alloc(13 * 1024 * 1024))).status).toBe(413);
+    expect((await upload(staff, 'beef-tapa', await jpeg())).status).toBe(403);
+    expect((await owner.delete('/api/admin/menu/beef-tapa/photo').set('Origin', SITE_URL)).status).toBe(200); // nothing to remove: fine
+    expect((await upload(owner, 'no-such-dish', await jpeg())).status).toBe(404);
+  });
+
+  it('404s unknown or malformed photo URLs', async () => {
+    expect((await request(app).get('/api/photos/00000000-0000-4000-8000-000000000000.webp')).status).toBe(404);
+    expect((await request(app).get('/api/photos/../../etc/passwd')).status).toBe(404);
+    expect((await request(app).get('/api/photos/not-a-uuid.webp')).status).toBe(404);
   });
 });

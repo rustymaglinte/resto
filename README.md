@@ -59,7 +59,7 @@ Opening hours drive the footer, the Location section, search-engine data **and**
 | `/reservation/<code>` | A guest's booking status, looked up by the reference code they get after booking |
 | `/admin` | Admin area (sign-in required, English only, hidden from search engines) |
 
-To add a dish, use *Admin → Menu → Add dish* (owner): name, category, price, and the website text in English (Filipino optional; empty Filipino fields show the English). Until photo uploads arrive, new dishes show a "photo coming soon" card; a photo can be bundled by adding `apps/web/src/assets/images/dishes/<id>.webp`. Dishes are never deleted, only taken off the menu, so past orders keep them.
+To add a dish, use *Admin → Menu → Add dish* (owner): name, category, price, and the website text in English (Filipino optional; empty Filipino fields show the English). Add its photo in the same editor (JPEG, PNG or WebP up to 12 MB); until then the website shows a "photo coming soon" card. Dishes are never deleted, only taken off the menu, so past orders keep them.
 
 ## Tests
 
@@ -84,7 +84,8 @@ To add a dish, use *Admin → Menu → Add dish* (owner): name, category, price,
 | `GET /api/reservations/:code` | Public: status page data (first name, date, time, guests, status; no contact details) |
 | `/api/admin/reservations` | Owner and staff: pending list, bookings by date, status changes, internal notes, history (see `apps/api/src/reservations/routes.ts`) |
 | `GET /api/menu` | Public: the website's menu: dishes on the menu and shown on the website, with prices, sold-out status and text in both languages |
-| `/api/admin/menu` | Owner and staff: list dishes; staff mark sold out; owner adds dishes (`POST`) and edits everything else (`PATCH /:id`) |
+| `/api/admin/menu` | Owner and staff: list dishes; staff mark sold out; owner adds dishes (`POST`), edits everything else (`PATCH /:id`) and uploads or removes photos (`PUT`/`DELETE /:id/photo`, the image as the request body) |
+| `GET /api/photos/<id>.webp` | Public: an uploaded dish photo (cached for a year; a new upload gets a new URL) |
 | `/api/admin/orders` | Owner and staff: POS orders, lines, payments, voids (see `apps/api/src/orders/routes.ts`) |
 | `/api/admin/reports` | Owner only: sales summary and CSV exports |
 | `/api/staff` | Owner only: list accounts, add staff, disable/enable, reset passwords (see `apps/api/src/routes/staff.ts`) |
@@ -121,6 +122,8 @@ The site sends no emails: the team contacts guests by phone, and email on the fo
 ## Menu prices, orders and reports
 
 **Dishes** live in the database: price (integer centavos), availability and the website text. On startup and on `npm run db:migrate`, the starting menu (`packages/shared/src/menu/`) adds dishes that aren't in the database yet and fills in text for dishes that have none; nothing edited in the admin is ever overwritten. The public site loads the menu from `GET /api/menu`. In *Admin → Menu* the owner adds and edits dishes (text in both languages, category, price, minimum ₱0.01; to give something away, void its line with a reason), chooses each category's signature dish (picking a new one replaces the old), marks dishes POS only (not on the website, e.g. add-ons), and takes dishes off the menu; staff can mark a dish *sold out* for the day. Every change is logged. The public menu shows current prices.
+
+**Photos** uploaded in the dish editor are stored in Postgres itself (`dish_photo`, `bytea`): the server turns each upload upright, crops it to the dish card's shape (710 × 650) around the most interesting part, strips its metadata (including GPS) and saves a compact WebP, usually 50–150 KB, so the table stays small and is backed up with the rest of the database. An uploaded photo takes precedence over one shipped with the site (`apps/web/src/assets/images/dishes/`); removing it falls back to the shipped one, or the placeholder. Uploaded photos are the restaurant's own, so they need no entry on the credits page.
 
 **Orders** (*Admin → Orders*, owner and staff) work like a simple POS: open a dine-in (optional table) or takeout order, tap dishes to add them, adjust quantities, then take payment. Each line keeps the name and price it had when ordered, so later price changes never rewrite past orders. Payment methods: cash (with change), card, GCash, Maya, bank transfer; a bill can be split across several, and the payments must add up to the total exactly. Paid orders can't be edited. Limits: 99 of a dish per line, ₱1,000,000 per line and ₱10,000,000 per order (start a second order beyond that).
 

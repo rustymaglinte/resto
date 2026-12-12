@@ -31,6 +31,9 @@ COPY packages/shared/package.json packages/shared/
 # npm would otherwise install. The API needs no optional packages at runtime.
 # (No BuildKit cache mounts: Railway's builder requires its own cache-id format for them.)
 RUN npm ci --omit=dev --omit=optional --workspace @lutong-bahay/api --no-audit --no-fund && npm cache clean --force
+# sharp (photo uploads) ships its native image library as optional packages, which the line above
+# skips; copy exactly those from the install stage (same Alpine Linux, same versions from the lockfile).
+COPY --from=deps /app/node_modules/@img node_modules/@img
 
 COPY packages/shared/src packages/shared/src
 COPY apps/api/src apps/api/src

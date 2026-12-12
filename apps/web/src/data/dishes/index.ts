@@ -15,7 +15,7 @@ export interface Dish {
   priceCentavos: number;
   /** false = sold out today. */
   available: boolean;
-  /** Photo key (file name without .webp), or null. */
+  /** Key of the shipped photo in use (file name without .webp); null for an uploaded photo or none. */
   photo: string | null;
   /** Photo URL; undefined shows the "photo coming soon" placeholder. */
   image?: string;
@@ -28,11 +28,12 @@ const photos = import.meta.glob<string>('../../assets/images/dishes/*.webp', { e
 export const photoUrl = (key: string): string | undefined => photos[`../../assets/images/dishes/${key}.webp`];
 
 /**
- * Turns an API dish into what components use. Alt text: the dish's own, else the Commons photo
- * credit's description of that exact photo, else the dish name.
+ * Turns an API dish into what components use. Photo: one uploaded in the admin, else one shipped with
+ * the site. Alt text: the dish's own, else (for a shipped Commons photo) the credit's description of
+ * that exact photo, else the dish name.
  */
 export function toDish(d: PublicDish): Dish {
-  const credit = d.photo ? creditFor(d.photo) : undefined;
+  const credit = !d.photoUrl && d.photo ? creditFor(d.photo) : undefined;
   const withAlt = (lang: Lang): DishCopy => {
     const copy = copyIn(d.copy, lang);
     return { ...copy, alt: copy.alt || (lang === 'fil' ? credit?.altFil : credit?.altEn) || d.name };
@@ -44,8 +45,8 @@ export function toDish(d: PublicDish): Dish {
     signature: d.signature,
     priceCentavos: d.priceCentavos,
     available: d.available,
-    photo: d.photo,
-    image: d.photo ? photoUrl(d.photo) : undefined,
+    photo: d.photoUrl ? null : d.photo,
+    image: d.photoUrl ?? (d.photo ? photoUrl(d.photo) : undefined),
     copy: { en: withAlt('en'), fil: withAlt('fil') },
   };
 }

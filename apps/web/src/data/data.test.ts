@@ -19,7 +19,7 @@ describe('categories', () => {
 describe('starting menu, as the site renders it', () => {
   // Dish content is checked in packages/shared/src/menu/menu.test.ts; here: the parts that live in this app.
   const rendered = MENU_SEED.map((m) =>
-    toDish({ ...m, signature: !!m.signature, photo: m.photo ?? m.id, priceCentavos: m.price * 100, available: true } satisfies PublicDish),
+    toDish({ ...m, signature: !!m.signature, photo: m.photo ?? m.id, photoUrl: null, priceCentavos: m.price * 100, available: true } satisfies PublicDish),
   );
 
   it('has a photo file for every dish', () => {

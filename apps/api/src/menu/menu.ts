@@ -6,6 +6,7 @@ import { audit } from '../audit.ts';
 import type { Db, Tx } from '../db/client.ts';
 import { menuItem } from '../db/schema.ts';
 import { refuse, type Refusal } from '../result.ts';
+import { photoPath } from './photos.ts';
 
 export type MenuItemRow = typeof menuItem.$inferSelect;
 
@@ -62,6 +63,7 @@ export async function findDish(db: Db, id: string) {
   return row;
 }
 
+
 const hasFilipino = (copy: DishCopyByLang | null) =>
   !!copy?.fil && Object.values(copy.fil).some((v) => (Array.isArray(v) ? v.length > 0 : !!v?.trim()));
 
@@ -74,6 +76,7 @@ export const menuView = (m: MenuItemRow): AdminMenuItem => ({
   active: m.active,
   showOnWebsite: m.showOnWebsite,
   signature: m.signature,
+  photoUrl: m.photoId ? photoPath(m.photoId) : null,
   photo: m.photo,
   hasCopy: !!m.copy,
   hasFilipino: hasFilipino(m.copy),
@@ -93,6 +96,7 @@ export async function publicMenu(db: Db): Promise<PublicDish[]> {
       signature: m.signature,
       priceCentavos: m.priceCentavos,
       available: m.available,
+      photoUrl: m.photoId ? photoPath(m.photoId) : null,
       photo: m.photo,
       copy: m.copy,
     }));

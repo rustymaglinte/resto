@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
@@ -19,11 +20,15 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type { DishCopyByLang } from '@lutong-bahay/shared/menu';
 import { MAX_AMOUNT } from '@lutong-bahay/shared/money';
 import { MAX_QUANTITY, ORDER_STATUSES, ORDER_TYPES, PAYMENT_METHODS } from '@lutong-bahay/shared/orders';
 import { STATUSES } from '@lutong-bahay/shared/reservation';
+
+/** Raw bytes (Postgres bytea); node-postgres reads and writes them as Buffers. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 const updatedAt = () =>
@@ -188,8 +193,10 @@ export const menuItem = pgTable(
     showOnWebsite: boolean().notNull().default(true),
     /** The dish featured on the home page for its category; at most one per category (index below). */
     signature: boolean().notNull().default(false),
-    /** Photo key: a file in apps/web/src/assets/images/dishes/ (without .webp). null = "photo coming soon". */
+    /** Photo key: a file in apps/web/src/assets/images/dishes/ (without .webp), shipped with the site. */
     photo: text(),
+    /** A photo uploaded in Admin → Menu (dish_photo); takes precedence over `photo`. Neither = "photo coming soon". */
+    photoId: uuid().references((): AnyPgColumn => dishPhoto.id, { onDelete: 'set null' }),
     /** Website text, English required, Filipino optional (empty fields fall back to English). null = not written yet. */
     copy: jsonb().$type<DishCopyByLang>(),
     createdAt: createdAt(),
@@ -199,6 +206,31 @@ export const menuItem = pgTable(
     check('menu_item_price_range', sql`${t.priceCentavos} between 0 and ${sql.raw(String(MAX_AMOUNT))}`),
     uniqueIndex('menu_item_one_signature_per_category').on(t.category).where(sql`${t.signature}`),
   ],
+);
+
+/**
+ * Dish photos uploaded in Admin → Menu, stored in the database itself: re-encoded by the server to a
+ * ~50–150 KB WebP at the dish card's shape, so the table stays small. Served at /api/photos/<id>.webp;
+ * a new upload gets a new id (and URL), so browsers can cache each one forever.
+ */
+export const dishPhoto = pgTable(
+  'dish_photo',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    menuItemId: text()
+      .notNull()
+      .references(() => menuItem.id),
+    data: bytea().notNull(),
+    contentType: text().notNull(),
+    width: integer().notNull(),
+    height: integer().notNull(),
+    byteSize: integer().notNull(),
+    uploadedBy: text()
+      .notNull()
+      .references(() => user.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('dish_photo_menu_item_idx').on(t.menuItemId)],
 );
 
 // ─── Orders (POS) ──────────────────────────────────────────────────────────────────────────

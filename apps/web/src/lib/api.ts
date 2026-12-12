@@ -13,14 +13,17 @@ export class ApiError extends Error {
 export const UNAUTHORIZED_EVENT = 'lb:unauthorized';
 
 /** JSON fetch against /api with the login cookie. Throws ApiError on any non-2xx response. */
-export async function api<T = void>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = void>(path: string, init: { method?: string; body?: unknown; file?: Blob } = {}): Promise<T> {
+  // A file (e.g. a photo) is sent as-is with its own type; anything else as JSON.
+  const headers = init.file ? { 'Content-Type': init.file.type } : init.body === undefined ? undefined : { 'Content-Type': 'application/json' };
+  const body = init.file ?? (init.body === undefined ? undefined : JSON.stringify(init.body));
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method: init.method ?? 'GET',
       credentials: 'same-origin',
-      headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      headers,
+      body,
     });
   } catch {
     throw new ApiError(0, 'Could not reach the server. Check your connection and try again.');

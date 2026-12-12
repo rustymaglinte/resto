@@ -61,7 +61,9 @@ export interface PublicDish {
   priceCentavos: number;
   /** false = sold out today. */
   available: boolean;
-  /** Key of a bundled photo (apps/web/src/assets/images/dishes/<photo>.webp); null = none yet. */
+  /** URL of a photo uploaded in the admin. If null, `photo` may name a photo shipped with the site. */
+  photoUrl: string | null;
+  /** Key of a photo shipped with the site (apps/web/src/assets/images/dishes/<photo>.webp). */
   photo: string | null;
   copy: DishCopyByLang;
 }
@@ -76,6 +78,8 @@ export interface AdminMenuItem {
   active: boolean;
   showOnWebsite: boolean;
   signature: boolean;
+  /** Uploaded photo URL, or null (then `photo` may name a photo shipped with the site). */
+  photoUrl: string | null;
   photo: string | null;
   /** Has website text (dishes without it aren't shown on the website). */
   hasCopy: boolean;

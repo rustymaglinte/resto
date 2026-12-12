@@ -5,9 +5,9 @@ import { CATEGORY_IDS, type CategoryId } from '@lutong-bahay/shared/categories';
 import { DISH_LIMITS as L, type DishCopy, type DishCopyByLang } from '@lutong-bahay/shared/menu/rules';
 import { parsePeso, toPesoInput } from '@lutong-bahay/shared/money';
 import { categories } from '../data/categories';
-import { photoUrl } from '../data/dishes';
 import { api, type ApiError } from '../lib/api';
 import { usePageTitle } from '../ui/usePageTitle';
+import { DishPhotoField } from './DishPhotoField';
 import { Field, TextArea } from './Field';
 import { useApi } from './useApi';
 import styles from './admin.module.css';
@@ -103,6 +103,8 @@ function Editor({ dish, others }: { dish: AdminDish | null; others: AdminMenuIte
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  // The saved dish as last returned by the server (photo uploads update it without touching the form).
+  const [current, setCurrent] = useState(dish);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -115,7 +117,6 @@ function Editor({ dish, others }: { dish: AdminDish | null; others: AdminMenuIte
 
   // The dish whose signature this one would take over, to say so next to the checkbox.
   const currentSignature = others.find((o) => o.category === form.category && o.signature && o.id !== dish?.id);
-  const photo = dish?.photo ? photoUrl(dish.photo) : undefined;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -250,13 +251,11 @@ function Editor({ dish, others }: { dish: AdminDish | null; others: AdminMenuIte
             Signature dish of its category, featured on the home page
             {form.signature && currentSignature && <span className={styles.muted}> (replaces {currentSignature.name})</span>}
           </label>
-          <div>
-            {photo ? (
-              <img src={photo} alt="" className={styles.dishThumb} />
-            ) : (
-              <p className={styles.muted}>No photo yet: the website shows a “photo coming soon” card. Photo uploads are coming soon.</p>
-            )}
-          </div>
+        </div>
+
+        <div className={styles.card}>
+          <h2>Photo</h2>
+          <DishPhotoField dish={current} onChange={setCurrent} />
         </div>
 
         <div className={styles.card}>

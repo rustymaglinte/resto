@@ -6,7 +6,7 @@ import type { Auth } from './auth/auth.ts';
 import { authGate } from './auth/gate.ts';
 import { sameOriginWrites } from './auth/middleware.ts';
 import type { Db } from './db/client.ts';
-import { adminMenuRouter, publicMenuRouter } from './menu/routes.ts';
+import { adminMenuRouter, photosRouter, publicMenuRouter } from './menu/routes.ts';
 import { adminOrdersRouter } from './orders/routes.ts';
 import { reportsRouter } from './reports/routes.ts';
 import { adminReservationsRouter, publicReservationsRouter } from './reservations/routes.ts';
@@ -59,6 +59,7 @@ export function createApp(deps: AppDeps) {
   api.use('/reservations', publicReservationsRouter(deps.db, { limit: deps.rateLimit ?? true }));
   api.use('/admin/reservations', adminReservationsRouter(deps.auth, deps.db));
   api.use('/menu', publicMenuRouter(deps.db));
+  api.use('/photos', photosRouter(deps.db));
   api.use('/admin/menu', adminMenuRouter(deps.auth, deps.db));
   api.use('/admin/orders', adminOrdersRouter(deps.auth, deps.db));
   api.use('/admin/reports', reportsRouter(deps.auth, deps.db));

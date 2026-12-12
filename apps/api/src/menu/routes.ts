@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { z } from 'zod';
 import { CATEGORY_IDS } from '@lutong-bahay/shared/categories';
 import { DISH_LIMITS as L } from '@lutong-bahay/shared/menu';
@@ -9,6 +9,24 @@ import { requireAuth, requireRole, sessionOf } from '../auth/middleware.ts';
 import type { Db } from '../db/client.ts';
 import { parseBody } from '../validation.ts';
 import { createDish, dishView, findDish, listMenu, menuView, publicMenu, updateMenuItem } from './menu.ts';
+import { getPhoto, PHOTO_TYPES, PHOTO_UPLOAD_MAX, removeDishPhoto, setDishPhoto } from './photos.ts';
+import { isUuid } from '../validation.ts';
+
+/** GET /api/photos/<id>.webp: an uploaded dish photo. Each upload has its own URL, so it's cached for a year. */
+export function photosRouter(db: Db): Router {
+  const router = Router();
+  router.get('/:file', async (req, res) => {
+    const id = req.params.file.replace(/\.webp$/, '');
+    const photo = isUuid(id) && req.params.file.endsWith('.webp') ? await getPhoto(db, id) : undefined;
+    if (!photo) {
+      res.status(404).json({ error: 'Photo not found.' });
+      return;
+    }
+    res.set({ 'Content-Type': photo.contentType, 'Cache-Control': 'public, max-age=31536000, immutable' });
+    res.send(photo.data);
+  });
+  return router;
+}
 
 /** GET /api/menu: the website's menu (dishes on the menu and shown on the website), with prices and text. */
 export function publicMenuRouter(db: Db): Router {
@@ -69,6 +87,8 @@ const STAFF_FIELDS = new Set(['available']);
  *   GET   /api/admin/menu/:id    one dish with its website text (editor)
  *   POST  /api/admin/menu        add a dish (owner)          { name, category, priceCentavos, showOnWebsite?, signature?, copy }
  *   PATCH /api/admin/menu/:id    change a dish               any of the above, plus { available, active }
+ *   PUT   /api/admin/menu/:id/photo    upload a photo (owner): the image file as the request body
+ *   DELETE /api/admin/menu/:id/photo   remove the uploaded photo (owner)
  * Staff may only mark dishes sold out / available; prices, text and the menu itself are the owner's.
  */
 export function adminMenuRouter(auth: Auth, db: Db): Router {
@@ -113,6 +133,30 @@ export function adminMenuRouter(auth: Auth, db: Db): Router {
       return;
     }
     res.json({ item: menuView(result), dish: dishView(result) });
+  });
+
+  // The photo is sent as the raw request body (Content-Type: image/jpeg, …), so no multipart parsing.
+  const rawPhoto = express.raw({ type: PHOTO_TYPES, limit: PHOTO_UPLOAD_MAX });
+  router.put('/:id/photo', requireRole('owner'), rawPhoto, async (req, res) => {
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      res.status(400).json({ error: 'Choose a photo: a JPEG, PNG or WebP image.' });
+      return;
+    }
+    const result = await setDishPhoto(db, req.params.id, req.body, sessionOf(res).user.id);
+    if ('ok' in result) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ dish: dishView(result) });
+  });
+
+  router.delete('/:id/photo', requireRole('owner'), async (req, res) => {
+    const result = await removeDishPhoto(db, req.params.id, sessionOf(res).user.id);
+    if ('ok' in result) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ dish: dishView(result) });
   });
 
   return router;

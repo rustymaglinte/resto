@@ -835,8 +835,34 @@ a.primary {
   resize: vertical;
 }
 .dishThumb {
-  width: 11rem;
+  width: 100%;
+  max-width: 16rem;
+  aspect-ratio: 355 / 325;
+  object-fit: cover;
   border-radius: var(--radius);
+}
+.photoField {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+.photoFrame {
+  display: grid;
+  gap: 0.4rem;
+}
+label.secondary {
+  justify-self: start;
+  cursor: pointer;
+}
+label.secondary:focus-within {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  .photoField {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Phone POS: sticky bill summary (hidden on wide screens, where the bill is beside the menu) */
