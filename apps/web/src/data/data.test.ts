@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { categories } from './categories';
 import { dishes, menuProblems } from './dishes';
 import { photoCredits } from './photoCredits';
+import { MENU_SEED } from '@lutong-bahay/shared/menu';
 
 describe('menu data', () => {
   it('follows the menu rules (one signature per category, unique ids, photos)', () => {
@@ -23,6 +24,17 @@ describe('menu data', () => {
         expect(c.alt, `${d.id} ${lang} alt`).not.toBe('');
       }
     }
+  });
+});
+
+describe('menu prices', () => {
+  it('lists every dish in the shared starting menu, with the same category', () => {
+    const seed = new Map(MENU_SEED.map((m) => [m.id, m]));
+    for (const d of dishes) {
+      expect(seed.get(d.id), `${d.id} is missing from packages/shared/src/menu.ts`).toBeDefined();
+      expect(seed.get(d.id)?.category, d.id).toBe(d.category);
+    }
+    expect(MENU_SEED.length).toBe(dishes.length);
   });
 });
 

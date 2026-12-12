@@ -1,0 +1,19 @@
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+.soldOut {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(255, 205, 191, 0.18);
+  color: #ffcdbf;
+  font-size: 0.8rem;
+  font-weight: 700;
+}

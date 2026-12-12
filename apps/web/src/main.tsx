@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router/dom';
 import './styles/global.css';
 import Layout from './Layout';
 import { LanguageProvider } from './i18n/LanguageProvider';
+import { MenuPricesProvider } from './ui/MenuPricesProvider';
 import { HomePage } from './pages/HomePage';
 import { MenuPage } from './pages/MenuPage';
 import { CategoryPage } from './pages/CategoryPage';
@@ -39,7 +40,9 @@ const router = createBrowserRouter([
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <LanguageProvider>
-      <RouterProvider router={router} />
+      <MenuPricesProvider>
+        <RouterProvider router={router} />
+      </MenuPricesProvider>
     </LanguageProvider>
   </StrictMode>,
 );

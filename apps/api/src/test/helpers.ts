@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../app.ts';
 import { createAuth, type Auth } from '../auth/auth.ts';
 import { createDb, pingDb, type Db } from '../db/client.ts';
+import { seedMenu } from '../menu/menu.ts';
 
 export const SITE_URL = 'http://localhost:5173';
 export const TEST_ENV = {
@@ -35,6 +36,13 @@ export function dbApp({ rateLimit = false } = {}) {
 /** Empties the auth tables between tests (and anything that references accounts). */
 export async function resetAuthTables(db: Db) {
   await db.execute(sql`truncate table "user", "session", "account", "verification" cascade`);
+}
+
+/** Empties the order tables and the audit log, and resets the menu to the starting prices. */
+export async function resetOrders(db: Db) {
+  await db.execute(sql`truncate table "payment", "order_item", "pos_order", "audit_log" restart identity`);
+  await db.execute(sql`truncate table "menu_item" cascade`);
+  await seedMenu(db);
 }
 
 /** Empties the reservation tables between tests. */

@@ -3,6 +3,9 @@ import { toNodeHandler } from 'better-auth/node';
 import type { Auth } from './auth/auth.ts';
 import { sameOriginWrites } from './auth/middleware.ts';
 import type { Db } from './db/client.ts';
+import { adminMenuRouter, publicMenuRouter } from './menu/routes.ts';
+import { adminOrdersRouter } from './orders/routes.ts';
+import { reportsRouter } from './reports/routes.ts';
 import { adminReservationsRouter, publicReservationsRouter } from './reservations/routes.ts';
 import { healthRouter } from './routes/health.ts';
 import { staffRouter } from './routes/staff.ts';
@@ -39,6 +42,10 @@ export function createApp(deps: AppDeps) {
   api.use('/staff', staffRouter(deps.auth, deps.db));
   api.use('/reservations', publicReservationsRouter(deps.db, { limit: deps.rateLimit ?? true }));
   api.use('/admin/reservations', adminReservationsRouter(deps.auth, deps.db));
+  api.use('/menu', publicMenuRouter(deps.db));
+  api.use('/admin/menu', adminMenuRouter(deps.auth, deps.db));
+  api.use('/admin/orders', adminOrdersRouter(deps.auth, deps.db));
+  api.use('/admin/reports', reportsRouter(deps.auth, deps.db));
   api.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });

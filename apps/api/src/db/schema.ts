@@ -2,10 +2,26 @@
 // to write a migration into apps/api/drizzle/, then `npm run db:migrate` to apply it.
 // Column names are camelCase here and snake_case in Postgres (see `casing` in db/client.ts).
 //
-// Tables arrive with the features that need them: auth (phase 2), reservations (phase 3),
-// menu prices and orders (phase 4).
+// Money columns are integer centavos (₱1.00 = 100), named *Centavos.
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, index, pgEnum, pgTable, smallint, text, time, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  smallint,
+  text,
+  time,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { MAX_AMOUNT } from '@lutong-bahay/shared/money';
+import { MAX_QUANTITY, ORDER_STATUSES, ORDER_TYPES, PAYMENT_METHODS } from '@lutong-bahay/shared/orders';
 import { STATUSES } from '@lutong-bahay/shared/reservation';
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
@@ -146,4 +162,142 @@ export const reservationEvent = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('reservation_event_reservation_idx').on(t.reservationId, t.createdAt)],
+);
+
+// ─── Menu ──────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Dishes with their current price. Ids match the dish ids in apps/web/src/data/dishes/.
+ * New dishes are added from packages/shared/src/menu.ts on startup; after that, Admin → Menu manages them.
+ */
+export const menuItem = pgTable(
+  'menu_item',
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    category: text().notNull(),
+    priceCentavos: integer().notNull(),
+    /** false = sold out today (staff can toggle). Still on the menu, but can't be ordered. */
+    available: boolean().notNull().default(true),
+    /** false = taken off the menu (owner only). Kept so past orders still point at it. */
+    active: boolean().notNull().default(true),
+    sortOrder: integer().notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check('menu_item_price_range', sql`${t.priceCentavos} between 0 and ${sql.raw(String(MAX_AMOUNT))}`)],
+);
+
+// ─── Orders (POS) ──────────────────────────────────────────────────────────────────────────
+
+export const orderType = pgEnum('order_type', ORDER_TYPES);
+export const orderStatus = pgEnum('order_status', ORDER_STATUSES);
+export const paymentMethod = pgEnum('payment_method', PAYMENT_METHODS);
+
+/**
+ * A bill. open → paid, or voided (with a reason). Paid and void orders are never edited or deleted,
+ * so the record of every sale stays intact for accounting.
+ */
+export const posOrder = pgTable(
+  'pos_order',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** Short running number shown to staff and on reports: #1, #2, … */
+    number: integer().notNull().unique().generatedAlwaysAsIdentity(),
+    type: orderType().notNull(),
+    tableLabel: text(),
+    note: text(),
+    status: orderStatus().notNull().default('open'),
+    /** Sum of the lines, kept up to date in the same transaction as every line change. */
+    totalCentavos: integer().notNull().default(0),
+    openedBy: text()
+      .notNull()
+      .references(() => user.id),
+    openedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    paidBy: text().references(() => user.id),
+    paidAt: timestamp({ withTimezone: true }),
+    voidedBy: text().references(() => user.id),
+    voidedAt: timestamp({ withTimezone: true }),
+    voidReason: text(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('pos_order_status_idx').on(t.status, t.openedAt),
+    index('pos_order_paid_at_idx').on(t.paidAt),
+    check('pos_order_total_range', sql`${t.totalCentavos} >= 0`),
+  ],
+);
+
+/** One line of an order. Name and price are copied from the menu when added, so later menu changes don't rewrite history. */
+export const orderItem = pgTable(
+  'order_item',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orderId: uuid()
+      .notNull()
+      .references(() => posOrder.id),
+    menuItemId: text()
+      .notNull()
+      .references(() => menuItem.id),
+    name: text().notNull(),
+    unitPriceCentavos: integer().notNull(),
+    quantity: integer().notNull(),
+    note: text(),
+    addedBy: text()
+      .notNull()
+      .references(() => user.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('order_item_order_idx').on(t.orderId),
+    check('order_item_quantity_range', sql`${t.quantity} between 1 and ${sql.raw(String(MAX_QUANTITY))}`),
+    check('order_item_price_range', sql`${t.unitPriceCentavos} >= 0`),
+  ],
+);
+
+/** Money received for an order. A bill can be split across several payments; together they equal the total. */
+export const payment = pgTable(
+  'payment',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orderId: uuid()
+      .notNull()
+      .references(() => posOrder.id),
+    method: paymentMethod().notNull(),
+    amountCentavos: integer().notNull(),
+    /** Cash only: what the customer handed over. Change given = tendered − amount. */
+    tenderedCentavos: integer(),
+    reference: text(),
+    receivedBy: text()
+      .notNull()
+      .references(() => user.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('payment_order_idx').on(t.orderId),
+    check('payment_amount_positive', sql`${t.amountCentavos} > 0`),
+    check('payment_tendered_covers', sql`${t.tenderedCentavos} is null or ${t.tenderedCentavos} >= ${t.amountCentavos}`),
+  ],
+);
+
+// ─── Audit log ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Append-only record of money-related actions: price changes, order lines added/changed/removed,
+ * payments, voids. Who, what, when, and the before/after values.
+ */
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    actorId: text().references(() => user.id),
+    /** e.g. 'menu.update', 'order.item_added', 'order.paid', 'order.voided' */
+    action: text().notNull(),
+    entityType: text().notNull(),
+    entityId: text().notNull(),
+    details: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [index('audit_log_entity_idx').on(t.entityType, t.entityId, t.createdAt), index('audit_log_created_idx').on(t.createdAt)],
 );

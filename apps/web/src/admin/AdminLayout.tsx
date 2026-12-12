@@ -30,6 +30,9 @@ export function AdminLayout() {
             Dashboard
           </NavLink>
           <NavLink to="/admin/reservations">Reservations</NavLink>
+          <NavLink to="/admin/orders">Orders</NavLink>
+          <NavLink to="/admin/menu">Menu</NavLink>
+          {role === 'owner' && <NavLink to="/admin/reports">Reports</NavLink>}
           {role === 'owner' && <NavLink to="/admin/staff">Staff</NavLink>}
           <NavLink to="/admin/account">My account</NavLink>
         </nav>

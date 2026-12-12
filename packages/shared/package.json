@@ -3,10 +3,13 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Code shared by the web app and the API: restaurant details, reservation rules, roles.",
+  "description": "Code shared by the web app and the API: restaurant details, reservation and order rules, roles, money.",
   "exports": {
     "./restaurant": "./src/restaurant.ts",
     "./reservation": "./src/reservation.ts",
-    "./roles": "./src/roles.ts"
+    "./roles": "./src/roles.ts",
+    "./money": "./src/money.ts",
+    "./menu": "./src/menu.ts",
+    "./orders": "./src/orders.ts"
   }
 }

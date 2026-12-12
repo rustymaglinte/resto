@@ -2,6 +2,7 @@ import type { Dish } from '../data/dishes';
 import { Button } from './Button';
 import { Modal } from './Modal';
 import { DishPhoto } from './DishPhoto';
+import { DishPrice } from './DishPrice';
 import { useLang } from '../i18n/lang';
 import { labels } from '../i18n/labels';
 import styles from './DishModal.module.css';
@@ -18,6 +19,7 @@ export function DishModal({ dish, onClose, onReserve }: Props) {
           <figure className={styles.hero}>
             <DishPhoto dish={dish} eager />
           </figure>
+          <DishPrice dishId={dish.id} />
           <p>{copy.summary}</p>
           {copy.story.map((text, idx) => (
             <p key={idx}>{text}</p>

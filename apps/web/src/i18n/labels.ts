@@ -38,6 +38,7 @@ export const labels = {
   allCategories: { fil: 'Lahat ng kategorya', en: 'All categories' },
   categoriesNav: { fil: 'Mga kategorya ng menu', en: 'Menu categories' },
   signature: { fil: 'Pinakapaborito', en: 'Signature' },
+  soldOut: { fil: 'Ubos na ngayong araw', en: 'Sold out today' },
   photoComingSoon: { fil: 'Darating ang larawan', en: 'Photo coming soon' },
 
   // Photo credits page

@@ -5,6 +5,7 @@ import { useLang } from '../i18n/lang';
 import { labels } from '../i18n/labels';
 import { Arrow, ArrowButton } from '../components/Button';
 import { DishPhoto } from '../components/DishPhoto';
+import { DishPrice } from '../components/DishPrice';
 import { useUI } from '../ui/UIContext';
 import { usePageTitle } from '../ui/usePageTitle';
 import styles from './Menu.module.css';
@@ -20,6 +21,7 @@ function DishCard({ dish }: { dish: Dish }) {
         <DishPhoto dish={dish} />
       </div>
       <h2 className={styles.cardName}>{dish.name}</h2>
+      <DishPrice dishId={dish.id} />
       <p className={styles.cardSummary}>{dish.copy[lang].summary}</p>
       <div className={styles.cardMore}>
         <ArrowButton onClick={() => openDish(dish)} aria-haspopup="dialog">

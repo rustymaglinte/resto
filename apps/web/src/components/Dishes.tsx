@@ -7,6 +7,7 @@ import { useLang } from '../i18n/lang';
 import { labels } from '../i18n/labels';
 import { Arrow, ArrowButton } from './Button';
 import { DishPhoto } from './DishPhoto';
+import { DishPrice } from './DishPrice';
 import buttonStyles from './Button.module.css';
 import panel from './Panel.module.css';
 import styles from './Dishes.module.css';
@@ -29,6 +30,7 @@ function DishRow({ dish, flip, onMore }: { dish: Dish; flip: boolean; onMore: (d
           </Link>
         )}
         <h3 className={styles.name}>{dish.name}</h3>
+        <DishPrice dishId={dish.id} />
         <p className={styles.summary}>{copy.summary}</p>
         <ArrowButton onClick={() => onMore(dish)} aria-haspopup="dialog">
           {labels.moreOnDish[lang]}

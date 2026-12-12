@@ -4,6 +4,10 @@ import { AccountPage } from './AccountPage';
 import { AdminLayout } from './AdminLayout';
 import { DashboardPage } from './DashboardPage';
 import { LoginPage } from './LoginPage';
+import { MenuPage } from './MenuPage';
+import { OrderPage } from './OrderPage';
+import { OrdersPage } from './OrdersPage';
+import { ReportsPage } from './ReportsPage';
 import { ReservationsPage } from './ReservationsPage';
 import { StaffPage } from './StaffPage';
 
@@ -32,6 +36,10 @@ export function AdminApp() {
       <Route element={<AdminLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="reservations" element={<ReservationsPage />} />
+        <Route path="orders" element={<OrdersPage />} />
+        <Route path="orders/:id" element={<OrderPage />} />
+        <Route path="menu" element={<MenuPage />} />
+        <Route path="reports" element={<AdminLayout.OwnerOnly><ReportsPage /></AdminLayout.OwnerOnly>} />
         <Route path="staff" element={<AdminLayout.OwnerOnly><StaffPage /></AdminLayout.OwnerOnly>} />
         <Route path="account" element={<AccountPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
