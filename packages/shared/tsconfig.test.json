@@ -1,5 +1,6 @@
 // Tests and tooling run in Node.
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
     "target": "ES2022",
@@ -7,20 +8,10 @@
       "ES2022"
     ],
     "module": "ESNext",
+    "moduleResolution": "bundler",
     "types": [
       "node"
-    ],
-    "skipLibCheck": true,
-    "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true,
-    "verbatimModuleSyntax": true,
-    "erasableSyntaxOnly": true,
-    "moduleDetection": "force",
-    "noEmit": true,
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    ]
   },
   "include": [
     "src/**/*.test.ts",

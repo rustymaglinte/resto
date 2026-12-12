@@ -6,7 +6,7 @@ import { usePageTitle } from '../ui/usePageTitle';
 import { roleOf, useSession } from './authClient';
 import { useApi } from './useApi';
 import { useReservations } from './useReservations';
-import type { OrderSummary } from './types';
+import type { OrderSummary } from '@lutong-bahay/shared/api';
 import styles from './admin.module.css';
 
 const REFRESH_MS = 60_000;

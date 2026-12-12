@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { formatTime } from '@lutong-bahay/shared/restaurant';
 import {
-  addDays,
   formatCode,
   formatDateLong,
   hasStarted,
@@ -14,7 +13,10 @@ import {
   type Status,
 } from '@lutong-bahay/shared/reservation';
 import { api, type ApiError } from '../lib/api';
-import { useReservations, type AdminReservation, type HistoryEntry } from './useReservations';
+import type { AdminReservation, ReservationHistoryEntry } from '@lutong-bahay/shared/api';
+import { stampFmt as stamp } from '../lib/format';
+import { DayPicker } from './DayPicker';
+import { useReservations } from './useReservations';
 import { usePageTitle } from '../ui/usePageTitle';
 import { cx } from '../ui/cx';
 import styles from './admin.module.css';
@@ -29,7 +31,6 @@ const ACTIONS: Record<Status, { label: string; confirm?: string }> = {
   no_show: { label: 'No-show', confirm: 'Mark this guest as a no-show?' },
 };
 
-const stamp = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' });
 
 export function ReservationsPage() {
   usePageTitle('Reservations');
@@ -60,21 +61,7 @@ export function ReservationsPage() {
       </div>
 
       {view === 'day' && date && (
-        <div className={styles.dayPicker}>
-          <button type="button" className={styles.secondary} onClick={() => showDay(addDays(date, -1))} aria-label="Previous day">
-            ←
-          </button>
-          <input type="date" value={date} onChange={(e) => e.target.value && showDay(e.target.value)} aria-label="Date" />
-          <button type="button" className={styles.secondary} onClick={() => showDay(addDays(date, 1))} aria-label="Next day">
-            →
-          </button>
-          {date !== today && (
-            <button type="button" className={styles.linkButton} onClick={() => showDay(today)}>
-              Today
-            </button>
-          )}
-          <strong>{formatDateLong(date)}</strong>
-        </div>
+        <DayPicker date={date} onChange={showDay} />
       )}
 
       {error && (
@@ -151,7 +138,7 @@ function ReservationCard({ r, showDate, onChanged }: { r: AdminReservation; show
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState(r.adminNote ?? '');
   const [noteSaved, setNoteSaved] = useState(false);
-  const [history, setHistory] = useState<HistoryEntry[] | null>(null);
+  const [history, setHistory] = useState<ReservationHistoryEntry[] | null>(null);
   const [showHistory, setShowHistory] = useState(false);
 
   // Keep the note box in sync when a refresh brings a newer note (unless it's being edited).
@@ -200,7 +187,7 @@ function ReservationCard({ r, showDate, onChanged }: { r: AdminReservation; show
     setShowHistory(next);
     if (next && !history) {
       try {
-        setHistory((await api<{ history: HistoryEntry[] }>(`/admin/reservations/${r.id}`)).history);
+        setHistory((await api<{ history: ReservationHistoryEntry[] }>(`/admin/reservations/${r.id}`)).history);
       } catch (err) {
         setError((err as ApiError).message);
       }

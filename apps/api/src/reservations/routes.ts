@@ -124,15 +124,8 @@ export function adminReservationsRouter(auth: Auth, db: Db): Router {
       return;
     }
     const result = await changeStatus(db, { id, to: body.status, expected: body.expected, note: body.note, actorId: sessionOf(res).user.id });
-    if (result.ok) {
-      res.json({ reservation: adminView(result.reservation) });
-    } else if (result.reason === 'not_found') {
-      res.status(404).json({ error: 'Reservation not found.' });
-    } else if (result.reason === 'conflict') {
-      res.status(409).json({ error: 'Someone else just updated this reservation. The list has been refreshed.', current: result.current });
-    } else {
-      res.status(409).json({ error: result.message, current: result.current });
-    }
+    if (result.ok) res.json({ reservation: adminView(result.reservation) });
+    else res.status(result.status).json({ error: result.error });
   });
 
   router.post('/:id/note', async (req, res) => {

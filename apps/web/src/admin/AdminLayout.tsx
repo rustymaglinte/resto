@@ -25,7 +25,7 @@ export function AdminLayout() {
   const role = roleOf(data.user);
   const signOut = async () => {
     await authClient.signOut();
-    navigate('/admin/login', { replace: true });
+    void navigate('/admin/login', { replace: true });
   };
 
   return (

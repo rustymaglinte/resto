@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Auth } from '../auth/auth.ts';
 import { requireAuth, requireRole } from '../auth/middleware.ts';
 import type { Db } from '../db/client.ts';
-import { isoDate, sendFieldErrors } from '../validation.ts';
+import { isoDate, parseBody } from '../validation.ts';
 import { itemsCsv, ordersCsv, salesReport } from './reports.ts';
 
 const MAX_DAYS = 366;
@@ -15,14 +15,7 @@ const rangeSchema = z
     path: ['to'],
   });
 
-function range(req: Request, res: Response) {
-  const parsed = rangeSchema.safeParse(req.query);
-  if (parsed.success) return parsed.data;
-  const fields: Record<string, string> = {};
-  for (const issue of parsed.error.issues) fields[String(issue.path[0] ?? 'from')] ??= issue.message;
-  sendFieldErrors(res, fields);
-  return null;
-}
+const range = (req: Request, res: Response) => parseBody(rangeSchema, req.query, res);
 
 /**
  * Owner-only reports. Dates are Manila calendar days, inclusive.

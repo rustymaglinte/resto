@@ -14,6 +14,8 @@ export function createDb(databaseUrl: string) {
 }
 
 export type Db = ReturnType<typeof createDb>['db'];
+/** An open transaction (the `tx` in db.transaction(async (tx) => …)). */
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /** Throws if the database can't answer a trivial query. */
 export async function pingDb(db: Db): Promise<void> {

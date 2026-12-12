@@ -2,11 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { formatPeso } from '@lutong-bahay/shared/money';
 import { ORDER_STATUS_LABELS, ORDER_TYPE_LABELS, TABLE_LABEL_MAX, type OrderType } from '@lutong-bahay/shared/orders';
-import { addDays, formatDateLong, isRealDate, restaurantNow } from '@lutong-bahay/shared/reservation';
+import { isRealDate, restaurantNow } from '@lutong-bahay/shared/reservation';
 import { api, type ApiError } from '../lib/api';
 import { usePageTitle } from '../ui/usePageTitle';
 import { cx } from '../ui/cx';
-import { timeFmt, type OrderDetail, type OrderSummary } from './types';
+import type { OrderDetail, OrderSummary } from '@lutong-bahay/shared/api';
+import { timeFmt } from '../lib/format';
+import { DayPicker } from './DayPicker';
 import { useApi } from './useApi';
 import styles from './admin.module.css';
 
@@ -40,23 +42,9 @@ export function OrdersPage() {
       </div>
 
       {date && (
-        <div className={styles.dayPicker}>
-          <button type="button" className={styles.secondary} onClick={() => setParams({ date: addDays(date, -1) })} aria-label="Previous day">
-            ←
-          </button>
-          <input type="date" value={date} max={today} onChange={(e) => e.target.value && setParams({ date: e.target.value })} aria-label="Date" />
-          <button
-            type="button"
-            className={styles.secondary}
-            onClick={() => setParams({ date: addDays(date, 1) })}
-            disabled={date >= today}
-            aria-label="Next day"
-          >
-            →
-          </button>
-          <strong>{formatDateLong(date)}</strong>
+        <DayPicker date={date} onChange={(d) => setParams({ date: d })} pastOnly>
           {orders && <span className={styles.muted}>· paid {formatPeso(paidTotal)}</span>}
-        </div>
+        </DayPicker>
       )}
 
       {error && (
@@ -110,7 +98,7 @@ function NewOrderForm() {
         method: 'POST',
         body: { type, ...(type === 'dine_in' && table.trim() && { tableLabel: table.trim() }) },
       });
-      navigate(`/admin/orders/${order.id}`);
+      void navigate(`/admin/orders/${order.id}`);
     } catch (err) {
       setError((err as ApiError).message);
       setBusy(false);

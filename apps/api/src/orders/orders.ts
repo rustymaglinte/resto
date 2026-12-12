@@ -10,16 +10,15 @@ import {
 } from '@lutong-bahay/shared/orders';
 import type { Role } from '@lutong-bahay/shared/roles';
 import { audit } from '../audit.ts';
-import type { Db } from '../db/client.ts';
-import { auditLog, menuItem, orderItem, payment, posOrder, user } from '../db/schema.ts';
+import type { OrderDetail, OrderSummary } from '@lutong-bahay/shared/api';
+import type { Db, Tx } from '../db/client.ts';
+import { refuse, type Refusal } from '../result.ts';
+import { userNames } from '../users.ts';
+import { auditLog, menuItem, orderItem, payment, posOrder } from '../db/schema.ts';
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 export type OrderRow = typeof posOrder.$inferSelect;
 
-/** Why a change was refused, as an HTTP status and a message staff can act on. */
-export type Refusal = { ok: false; status: 400 | 403 | 404 | 409; error: string };
 type Result<T> = { ok: true } & T;
-const refuse = (status: Refusal['status'], error: string): Refusal => ({ ok: false, status, error });
 
 /** Manila calendar date of a timestamp column, for "orders on this day" and the reports. */
 export const manilaDate = (column: typeof posOrder.openedAt | typeof posOrder.paidAt) =>
@@ -254,14 +253,7 @@ export async function voidOrder(
 
 // ─── Reading ───────────────────────────────────────────────────────────────────────────────
 
-async function namesFor(db: Db, ids: (string | null)[]) {
-  const unique = [...new Set(ids.filter((id): id is string => !!id))];
-  if (!unique.length) return new Map<string, string>();
-  const rows = await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, unique));
-  return new Map(rows.map((r) => [r.id, r.name]));
-}
-
-export function orderSummary(o: OrderRow, names: Map<string, string>, itemCount: number) {
+export function orderSummary(o: OrderRow, names: Map<string, string>, itemCount: number): OrderSummary {
   return {
     id: o.id,
     number: o.number,
@@ -300,12 +292,12 @@ export async function listOrders(db: Db, filter: { status: 'open' } | { date: st
         .groupBy(orderItem.orderId)
     : [];
   const countMap = new Map(counts.map((c) => [c.orderId, c.n]));
-  const names = await namesFor(db, orders.flatMap((o) => [o.openedBy, o.paidBy, o.voidedBy]));
+  const names = await userNames(db, orders.flatMap((o) => [o.openedBy, o.paidBy, o.voidedBy]));
   return orders.map((o) => orderSummary(o, names, countMap.get(o.id) ?? 0));
 }
 
 /** One order with its lines, payments and audit trail. */
-export async function getOrder(db: Db, id: string) {
+export async function getOrder(db: Db, id: string): Promise<OrderDetail | undefined> {
   const [order] = await db.select().from(posOrder).where(eq(posOrder.id, id));
   if (!order) return undefined;
   const items = await db.select().from(orderItem).where(eq(orderItem.orderId, id)).orderBy(asc(orderItem.createdAt));
@@ -315,7 +307,7 @@ export async function getOrder(db: Db, id: string) {
     .from(auditLog)
     .where(and(eq(auditLog.entityType, 'order'), eq(auditLog.entityId, id)))
     .orderBy(asc(auditLog.createdAt));
-  const names = await namesFor(db, [
+  const names = await userNames(db, [
     order.openedBy,
     order.paidBy,
     order.voidedBy,

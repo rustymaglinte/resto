@@ -29,6 +29,7 @@ COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
 # --omit=optional too: Better Auth lists build tools (drizzle-kit, vite, …) as optional peers, which
 # npm would otherwise install. The API needs no optional packages at runtime.
+# (No BuildKit cache mounts: Railway's builder requires its own cache-id format for them.)
 RUN npm ci --omit=dev --omit=optional --workspace @lutong-bahay/api --no-audit --no-fund && npm cache clean --force
 
 COPY packages/shared/src packages/shared/src

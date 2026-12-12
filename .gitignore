@@ -1,11 +1,9 @@
 node_modules
 dist
-.wrangler
-.dev.vars*
 *.local
+*.log
 .DS_Store
 
-!.dev.vars.example
+# Environment files hold secrets; only examples are committed.
 .env*
 !.env.example
-.cloudflare/

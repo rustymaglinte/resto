@@ -5,7 +5,7 @@ import { api, type ApiError } from '../lib/api';
 import { usePageTitle } from '../ui/usePageTitle';
 import { cx } from '../ui/cx';
 import { roleOf, useSession } from './authClient';
-import type { AdminMenuItem } from './types';
+import type { AdminMenuItem } from '@lutong-bahay/shared/api';
 import { useApi } from './useApi';
 import styles from './admin.module.css';
 

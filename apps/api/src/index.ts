@@ -50,10 +50,14 @@ function shutdown(signal: string) {
   stopping = true;
   console.log(`[api] ${signal} received, shutting down`);
   const force = setTimeout(() => process.exit(1), 10_000).unref();
-  server.close(async () => {
-    await pool.end();
-    clearTimeout(force);
-    process.exit(0);
+  server.close(() => {
+    pool
+      .end()
+      .catch((err: Error) => console.error('[db] error closing the pool:', err.message))
+      .finally(() => {
+        clearTimeout(force);
+        process.exit(0);
+      });
   });
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));

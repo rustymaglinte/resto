@@ -25,7 +25,7 @@ export function LoginPage() {
     const { error } = await authClient.signIn.email({ email, password });
     setBusy(false);
     if (!error) {
-      navigate(from, { replace: true });
+      void navigate(from, { replace: true });
       return;
     }
     // Better Auth returns 401 for a wrong email/password, 403 for a disabled account, 429 when rate limited.

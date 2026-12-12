@@ -14,7 +14,8 @@ import type { Auth } from '../auth/auth.ts';
 import { requireAuth, requireRole, sessionOf } from '../auth/middleware.ts';
 import type { Db } from '../db/client.ts';
 import { isoDate, isUuid, parseBody, sendFieldErrors } from '../validation.ts';
-import { addItem, getOrder, listOrders, openOrder, payOrder, setItemQuantity, updateDetails, voidOrder, type Refusal } from './orders.ts';
+import { addItem, getOrder, listOrders, openOrder, payOrder, setItemQuantity, updateDetails, voidOrder } from './orders.ts';
+import type { Refusal } from '../result.ts';
 
 const amount = z.number().int().positive().max(MAX_AMOUNT);
 

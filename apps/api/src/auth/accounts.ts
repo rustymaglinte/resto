@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PASSWORD_MAX, PASSWORD_MIN, type Role } from '@lutong-bahay/shared/roles';
+import type { AccountSummary } from '@lutong-bahay/shared/api';
 import type { Db } from '../db/client.ts';
 import { account, user } from '../db/schema.ts';
 import type { Auth } from './auth.ts';
@@ -14,16 +15,6 @@ export const passwordSchema = z
 
 export const newAccountSchema = z.object({ name: nameSchema, email: emailSchema, password: passwordSchema });
 export type NewAccount = z.infer<typeof newAccountSchema>;
-
-/** Public shape of an account in API responses. Never includes password data. */
-export interface AccountSummary {
-  id: string;
-  name: string;
-  email: string;
-  role: Role;
-  disabled: boolean;
-  createdAt: string;
-}
 
 export async function listAccounts(db: Db): Promise<AccountSummary[]> {
   const rows = await db

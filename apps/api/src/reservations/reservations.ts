@@ -10,7 +10,9 @@ import {
   type Form,
   type Status,
 } from '@lutong-bahay/shared/reservation';
+import type { AdminReservation, PublicReservation, ReservationCounts, ReservationHistoryEntry } from '@lutong-bahay/shared/api';
 import type { Db } from '../db/client.ts';
+import { refuse, type Refusal } from '../result.ts';
 import { reservation, reservationEvent, user } from '../db/schema.ts';
 
 export type ReservationRow = typeof reservation.$inferSelect;
@@ -26,7 +28,7 @@ export function generateCode(): string {
 const hhmm = (t: string) => t.slice(0, 5);
 
 /** What the guest sees on their status page: no contact details, nothing internal. */
-export function publicView(r: ReservationRow) {
+export function publicView(r: ReservationRow): PublicReservation {
   return {
     code: r.code,
     firstName: r.name.split(/\s+/)[0],
@@ -38,7 +40,7 @@ export function publicView(r: ReservationRow) {
 }
 
 /** What admins see. */
-export function adminView(r: ReservationRow) {
+export function adminView(r: ReservationRow): AdminReservation {
   return {
     id: r.id,
     code: r.code,
@@ -56,7 +58,6 @@ export function adminView(r: ReservationRow) {
     updatedAt: r.updatedAt.toISOString(),
   };
 }
-export type AdminReservation = ReturnType<typeof adminView>;
 
 /**
  * Checks a booking with the shared rules (the same ones the form uses), then saves it as pending.
@@ -124,7 +125,7 @@ export async function listForDate(db: Db, date: string) {
 }
 
 /** Numbers for the dashboard. */
-export async function counts(db: Db) {
+export async function counts(db: Db): Promise<ReservationCounts> {
   const today = restaurantNow().date;
   const [pending] = await db.select({ n: count() }).from(reservation).where(eq(reservation.status, 'pending'));
   const [todayRow] = await db
@@ -137,9 +138,7 @@ export async function counts(db: Db) {
   };
 }
 
-export type ChangeResult =
-  | { ok: true; reservation: ReservationRow }
-  | { ok: false; reason: 'not_found' | 'not_allowed' | 'conflict'; current?: Status; message?: string };
+export type ChangeResult = { ok: true; reservation: ReservationRow } | Refusal;
 
 /**
  * Moves a booking to a new status and records who did it. Only allowed transitions succeed, and
@@ -151,10 +150,12 @@ export async function changeStatus(
 ): Promise<ChangeResult> {
   return db.transaction(async (tx) => {
     const [current] = await tx.select().from(reservation).where(eq(reservation.id, id)).for('update');
-    if (!current) return { ok: false, reason: 'not_found' };
-    if (expected && current.status !== expected) return { ok: false, reason: 'conflict', current: current.status };
+    if (!current) return refuse(404, 'Reservation not found.');
+    if (expected && current.status !== expected) {
+      return refuse(409, 'Someone else just updated this reservation. The list has been refreshed.');
+    }
     const problem = transitionProblem({ ...current, time: hhmm(current.time) }, to);
-    if (problem) return { ok: false, reason: 'not_allowed', current: current.status, message: problem };
+    if (problem) return refuse(409, problem);
     const [updated] = await tx.update(reservation).set({ status: to }).where(eq(reservation.id, id)).returning();
     await tx.insert(reservationEvent).values({ reservationId: id, status: to, actorId, note: note || null });
     return { ok: true, reservation: updated };
@@ -171,7 +172,7 @@ export async function setAdminNote(db: Db, id: string, note: string) {
 }
 
 /** A booking's history, oldest first, with the admin's name for each change. */
-export async function history(db: Db, id: string) {
+export async function history(db: Db, id: string): Promise<ReservationHistoryEntry[]> {
   const rows = await db
     .select({
       status: reservationEvent.status,

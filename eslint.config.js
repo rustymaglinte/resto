@@ -9,7 +9,17 @@ export default tseslint.config(
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    languageOptions: { ecmaVersion: 2022 },
+    // Type-aware: uses each workspace's tsconfig, so rules can see which calls return promises.
+    languageOptions: {
+      parserOptions: { projectService: { allowDefaultProject: ['*.config.ts'] }, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      // A promise nobody awaits or handles fails silently; mark deliberate fire-and-forget with `void`.
+      '@typescript-eslint/no-floating-promises': 'error',
+      // Passing an async function where a plain callback is expected (e.g. setInterval) hides its errors.
+      // JSX handlers like onClick={async () => …} are fine: React ignores the returned promise.
+      '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: { attributes: false } }],
+    },
   },
   {
     // The React site.
@@ -29,7 +39,11 @@ export default tseslint.config(
   {
     // Build scripts and tool configs run in Node.
     files: ['**/scripts/**/*.mjs', '**/*.config.{js,ts}'],
-    extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // Plain JavaScript files have no type information.
+    files: ['**/*.{js,mjs}'],
+    extends: [js.configs.recommended, tseslint.configs.disableTypeChecked],
   },
 );

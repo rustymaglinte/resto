@@ -2,7 +2,8 @@ import { inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { PAYMENT_METHODS, type PaymentMethod } from '@lutong-bahay/shared/orders';
 import type { SalesFigures, SalesReport } from '@lutong-bahay/shared/reports';
 import type { Db } from '../db/client.ts';
-import { orderItem, payment, posOrder, user } from '../db/schema.ts';
+import { userNames } from '../users.ts';
+import { orderItem, payment, posOrder } from '../db/schema.ts';
 
 // ─── Money events ──────────────────────────────────────────────────────────────────────────
 //
@@ -134,12 +135,6 @@ async function eventOrders(db: Db, from: string, to: string) {
   };
 }
 
-async function namesFor(db: Db, ids: (string | null)[]) {
-  const unique = [...new Set(ids.filter((x): x is string => !!x))];
-  const found = unique.length ? await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, unique)) : [];
-  return new Map(found.map((u) => [u.id, u.name]));
-}
-
 /**
  * One row per sale or refund, with the amount per payment method; refund rows are negative.
  * Summing a column gives the net figure in the sales report for the same range.
@@ -147,7 +142,7 @@ async function namesFor(db: Db, ids: (string | null)[]) {
 export async function ordersCsv(db: Db, from: string, to: string): Promise<string> {
   const { ids, list } = await eventOrders(db, from, to);
   const pays = ids.length ? await db.select().from(payment).where(inArray(payment.orderId, ids)) : [];
-  const names = await namesFor(db, list.flatMap(({ order }) => [order.paidBy, order.voidedBy]));
+  const names = await userNames(db, list.flatMap(({ order }) => [order.paidBy, order.voidedBy]));
   const header = [
     'event',
     'event_at',

@@ -13,7 +13,7 @@ npm run db:migrate # apply database migrations
 npm run owner:create # once: create the owner account for /admin (asks for name, email, password)
 npm run dev        # site on http://localhost:5173, API on :3000 (the site forwards /api to it)
 npm run build      # type-check and build for production
-npm run preview    # serve the production build locally
+npm run preview    # serve the production build locally (start the API too: npm run dev:api)
 npm run check      # type-check + lint + tests (run before committing)
 npm run lint       # ESLint only
 npm test           # unit tests only (Vitest, no database needed)
@@ -64,11 +64,14 @@ To add a dish: add it with a starting price to `packages/shared/src/menu.ts` (sa
 
 ## Tests
 
-`npm test` runs fast unit tests (no browser needed):
+`npm test` runs the fast tests (no database or browser needed); `npm run test:db` runs the API tests against the real test database (start it with `npm run db:up`). CI runs both on every pull request.
 
-- `packages/shared/src/reservation.test.ts`: reservation rules (Manila time, slots, validation, status changes, reference codes).
-- `packages/shared/src/restaurant.test.ts`: catches typos in the opening hours.
-- `apps/web/src/data/data.test.ts`: content checks that catch silent mistakes, such as a category with zero or two signature dishes, a dish missing its photo or a translation, or a photo credit with a disallowed license.
+| Where | What |
+| --- | --- |
+| `packages/shared/src/*.test.ts` | Shared rules: Manila time and slots, booking validation, status changes and the booking-time rule, reference codes, opening hours, money parsing, payment rules |
+| `apps/web/src/data/data.test.ts` | Content checks: one signature dish per category, photos, translations, every dish has a starting price, photo credits present and licensed |
+| `apps/api/src/*.test.ts`, `auth/gate.test.ts`, `reports/csv.test.ts` | API without a database: health, errors, env settings, security headers, serving the site, client IP behind a proxy, the auth endpoint allow-list, CSV escaping |
+| `apps/api/src/**/*.db.test.ts` | API with Postgres: accounts and roles, reservations, menu prices, orders and payments, voids and refunds, reports and CSV totals |
 
 ## API
 
@@ -170,7 +173,7 @@ The `Dockerfile` builds one image: the site is built into `apps/web/dist`, and t
 3. Under *Settings → Networking*, generate a domain (or add your own) and make sure it matches `BETTER_AUTH_URL`. Also update `apps/web/src/data/site.ts` to the same URL (used for social previews and search data).
 4. After the first deploy, create the owner account in the running container: `railway ssh`, then `node apps/api/src/cli/owner.ts create`.
 
-**Every deploy** after that is a push to the branch Railway watches. GitHub Actions (`.github/workflows/ci.yml`) runs the checks, the database tests and a Docker build on every pull request and push to `main`.
+**Every deploy** after that is a push to the branch Railway watches. GitHub Actions (`.github/workflows/ci.yml`) runs the checks, the database tests and a Docker build on every pull request and push to `main`. CI doesn't stop a deploy by itself: in Railway, turn on **Wait for CI** for the service so a push only deploys after CI passes. Dependabot (`.github/dependabot.yml`) opens weekly update pull requests for packages, GitHub Actions and the Node image.
 
 **Backups**: turn on backups for the Postgres service in Railway. The orders in it are your accounting records.
 
@@ -199,6 +202,8 @@ apps/web/                    the React site (Vite)
       hero/ story/ dishes/
     components/              one component plus its CSS module per section
     admin/                   the admin area (/admin), loaded only when visited
+      order/                 the POS order screen's parts (menu picker, bill, payment, void)
+      useApi.ts              how every admin screen loads data (fresh, never stale)
     data/                    all editable content (except restaurant details)
     hooks/useReveal.ts       scroll-in animation
     styles/                  tokens.css (palette, type, spacing) and global.css
@@ -211,6 +216,8 @@ apps/api/                    the Express API (runs TypeScript directly on Node)
   src/orders/                POS orders, payments, voids
   src/reports/               sales report and CSV exports
   src/audit.ts               audit log writer
+  src/result.ts              the `Refusal` shape business logic returns instead of throwing
+  src/validation.ts          request validation helpers (bodies, dates, ids)
   src/routes/                API routes (health, staff)
   src/db/                    schema, connection, migration runner
   drizzle/                   generated SQL migrations (commit these)
@@ -219,12 +226,16 @@ docker-compose.yml           local Postgres (+ the production image with --profi
 Dockerfile                   production image (Railway builds this)
 railway.json                 Railway build and health-check settings
 .github/workflows/ci.yml     checks and tests on every pull request
+.github/dependabot.yml       weekly dependency update pull requests
+tsconfig.base.json           TypeScript settings every workspace shares
 packages/shared/             code used by both the site and the API
   src/restaurant.ts          name, contact details, opening hours
   src/reservation.ts         reservation rules (slots, validation, statuses)
   src/orders.ts              order and payment rules
   src/money.ts               peso formatting and parsing (centavos)
   src/menu.ts                starting menu with placeholder prices
+  src/api.ts                 shapes of the API's JSON responses (used by both sides)
+  src/reports.ts             the sales report's shape
 ```
 
 Import shared code by package name, e.g. `import { restaurant } from '@lutong-bahay/shared/restaurant'`. The package is plain TypeScript source with no build step, and it must not use browser- or Vite-only APIs because the API will run it in Node too.

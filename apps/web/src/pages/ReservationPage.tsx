@@ -2,19 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { formatTime, restaurant, telHref } from '@lutong-bahay/shared/restaurant';
 import { formatCode, formatDateLong, hasStarted, normalizeCode, STATUS_LABELS, type Status } from '@lutong-bahay/shared/reservation';
+import type { PublicReservation } from '@lutong-bahay/shared/api';
 import { api, ApiError } from '../lib/api';
 import { usePageTitle } from '../ui/usePageTitle';
 import menu from './Menu.module.css';
 import styles from './ReservationPage.module.css';
-
-interface PublicReservation {
-  code: string;
-  firstName: string;
-  date: string;
-  time: string;
-  guests: number;
-  status: Status;
-}
 
 const MESSAGES: Record<Status, string> = {
   pending: 'We have your request and will call or text you soon to confirm your table.',
@@ -42,7 +34,7 @@ export function ReservationPage() {
           (err: ApiError): State => ({ kind: 'error', message: err.message }),
         )
       : Promise.resolve<State>({ kind: 'error', message: 'That does not look like a reservation code.' });
-    load.then((next) => !cancelled && setState(next));
+    void load.then((next) => !cancelled && setState(next));
     return () => {
       cancelled = true;
     };
@@ -105,7 +97,7 @@ function Lookup({ initial }: { initial: string }) {
     const code = normalizeCode(value);
     if (!code) return setError('Reservation codes have 8 letters and numbers, like K7Q9-X3MP.');
     setError(null);
-    navigate(`/reservation/${code}`);
+    void navigate(`/reservation/${code}`);
   };
   return (
     <form className={styles.lookup} onSubmit={submit} noValidate>

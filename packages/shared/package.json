@@ -11,6 +11,7 @@
     "./money": "./src/money.ts",
     "./menu": "./src/menu.ts",
     "./orders": "./src/orders.ts",
-    "./reports": "./src/reports.ts"
+    "./reports": "./src/reports.ts",
+    "./api": "./src/api.ts"
   }
 }

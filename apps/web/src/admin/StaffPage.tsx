@@ -1,19 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { PASSWORD_MIN, type Role } from '@lutong-bahay/shared/roles';
+import type { AccountSummary } from '@lutong-bahay/shared/api';
+import { PASSWORD_MIN } from '@lutong-bahay/shared/roles';
 import { usePageTitle } from '../ui/usePageTitle';
 import { api, ApiError } from '../lib/api';
 import { Field } from './Field';
 import { useApi } from './useApi';
 import styles from './admin.module.css';
-
-interface Account {
-  id: string;
-  name: string;
-  email: string;
-  role: Role;
-  disabled: boolean;
-  createdAt: string;
-}
 
 const EMPTY = { name: '', email: '', password: '' };
 const dateFmt = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' });
@@ -21,7 +13,7 @@ const dateFmt = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' });
 /** Owner only: create staff accounts, disable/enable them, reset their passwords. */
 export function StaffPage() {
   usePageTitle('Staff');
-  const res = useApi<{ accounts: Account[] }>('/staff');
+  const res = useApi<{ accounts: AccountSummary[] }>('/staff');
   const accounts = res.data?.accounts ?? null;
   const loadError = res.error?.message ?? null;
   const load = res.reload;
@@ -43,7 +35,7 @@ export function StaffPage() {
       <AddStaffForm
         onAdded={(name) => {
           setNotice(`${name} can now sign in at /admin.`);
-          load();
+          void load();
         }}
       />
 
@@ -63,7 +55,7 @@ export function StaffPage() {
                 account={a}
                 onChanged={(message) => {
                   setNotice(message);
-                  load();
+                  void load();
                 }}
               />
             ))}
@@ -129,7 +121,7 @@ function AddStaffForm({ onAdded }: { onAdded: (name: string) => void }) {
   );
 }
 
-function AccountRow({ account: a, onChanged }: { account: Account; onChanged: (message: string) => void }) {
+function AccountRow({ account: a, onChanged }: { account: AccountSummary; onChanged: (message: string) => void }) {
   const [resetting, setResetting] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -153,7 +145,7 @@ function AccountRow({ account: a, onChanged }: { account: Account; onChanged: (m
 
   const toggle = () => {
     if (!a.disabled && !window.confirm(`Disable ${a.name}? They will be signed out immediately.`)) return;
-    run(
+    void run(
       () => api(`/staff/${a.id}/${a.disabled ? 'enable' : 'disable'}`, { method: 'POST' }),
       a.disabled ? `${a.name} can sign in again.` : `${a.name} has been disabled and signed out.`,
     );
@@ -161,7 +153,7 @@ function AccountRow({ account: a, onChanged }: { account: Account; onChanged: (m
 
   const reset = (e: FormEvent) => {
     e.preventDefault();
-    run(
+    void run(
       () => api(`/staff/${a.id}/password`, { method: 'POST', body: { password } }),
       `New password set for ${a.name}. They have been signed out.`,
     );

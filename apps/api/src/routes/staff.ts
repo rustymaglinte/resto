@@ -7,7 +7,7 @@ import type { Auth } from '../auth/auth.ts';
 import { findAccount, listAccounts, newAccountSchema, passwordSchema } from '../auth/accounts.ts';
 import { requireAuth, requireRole } from '../auth/middleware.ts';
 import type { Db } from '../db/client.ts';
-import { parseBody as parse } from '../validation.ts';
+import { parseBody } from '../validation.ts';
 
 /**
  * /api/staff: account management, for the owner only.
@@ -29,7 +29,7 @@ export function staffRouter(auth: Auth, db: Db): Router {
   });
 
   router.post('/', async (req, res) => {
-    const body = parse(newAccountSchema, req.body, res);
+    const body = parseBody(newAccountSchema, req.body, res);
     if (!body) return;
     // Role comes from the plugin's defaultRole ('staff'); the owner can't create another owner.
     const { user } = await auth.api.createUser({ headers: headers(req), body });
@@ -63,7 +63,7 @@ export function staffRouter(auth: Auth, db: Db): Router {
   router.post('/:id/password', async (req, res) => {
     const target = await staffTarget(req, res);
     if (!target) return;
-    const body = parse(z.object({ password: passwordSchema }), req.body, res);
+    const body = parseBody(z.object({ password: passwordSchema }), req.body, res);
     if (!body) return;
     await auth.api.setUserPassword({ headers: headers(req), body: { userId: target.id, newPassword: body.password } });
     await auth.api.revokeUserSessions({ headers: headers(req), body: { userId: target.id } });

@@ -1,6 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import { MENU_SEED } from '@lutong-bahay/shared/menu';
 import { audit } from '../audit.ts';
+import type { AdminMenuItem } from '@lutong-bahay/shared/api';
 import type { Db } from '../db/client.ts';
 import { menuItem } from '../db/schema.ts';
 
@@ -26,7 +27,7 @@ export function listMenu(db: Db) {
   return db.select().from(menuItem).orderBy(asc(menuItem.sortOrder), asc(menuItem.name));
 }
 
-export const menuView = (m: MenuItemRow) => ({
+export const menuView = (m: MenuItemRow): AdminMenuItem => ({
   id: m.id,
   name: m.name,
   category: m.category,
