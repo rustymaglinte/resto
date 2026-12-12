@@ -1,5 +1,7 @@
+import compression from 'compression';
 import express, { type ErrorRequestHandler } from 'express';
 import { toNodeHandler } from 'better-auth/node';
+import { CLIENT_IP_HEADER } from './auth/auth.ts';
 import type { Auth } from './auth/auth.ts';
 import { sameOriginWrites } from './auth/middleware.ts';
 import type { Db } from './db/client.ts';
@@ -9,6 +11,7 @@ import { reportsRouter } from './reports/routes.ts';
 import { adminReservationsRouter, publicReservationsRouter } from './reservations/routes.ts';
 import { healthRouter } from './routes/health.ts';
 import { staffRouter } from './routes/staff.ts';
+import { securityHeaders, webRouter } from './web.ts';
 
 /** What the app needs from the outside world, passed in so tests can supply their own. */
 export interface AppDeps {
@@ -19,12 +22,27 @@ export interface AppDeps {
   siteUrl: string;
   /** Rate limits on public endpoints. On by default; tests turn them off. */
   rateLimit?: boolean;
+  /** Proxies in front of the app (TRUST_PROXY); 0 or unset = none. */
+  trustProxy?: number;
+  /** Folder of the built site to serve (production); unset = API only. */
+  webDist?: string;
 }
 
 /** Builds the Express app without starting it (index.ts listens; tests use supertest). */
 export function createApp(deps: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
+  if (deps.trustProxy) app.set('trust proxy', deps.trustProxy);
+
+  app.use(securityHeaders(deps.siteUrl));
+  app.use(compression());
+
+  // The visitor's real IP, worked out by Express from the trusted proxy hops, handed to Better Auth
+  // for login rate limiting. Always overwritten, so a client can't pick its own value.
+  app.use((req, _res, next) => {
+    req.headers[CLIENT_IP_HEADER] = req.ip ?? '';
+    next();
+  });
 
   // Better Auth's built-in admin endpoints stay closed: account management goes through
   // /api/staff, which adds our rules (e.g. the owner account can't be changed).
@@ -50,6 +68,9 @@ export function createApp(deps: AppDeps) {
     res.status(404).json({ error: 'Not found' });
   });
   app.use('/api', api);
+
+  const web = deps.webDist ? webRouter(deps.webDist) : null;
+  if (web) app.use(web);
 
   app.use(errorHandler);
   return app;

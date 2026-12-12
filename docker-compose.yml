@@ -1,5 +1,8 @@
-# Local development services. Start with `npm run db:up`, stop with `npm run db:down`.
-# (Production runs on Railway, which provides its own Postgres.)
+# Local services.
+#   npm run db:up      Postgres only, for `npm run dev`
+#   npm run docker:up  Postgres + the production image on http://localhost:8080 (to test the container)
+#   npm run db:down    stop everything (data is kept in the db-data volume)
+# Production runs on Railway, which builds the Dockerfile and provides its own Postgres.
 services:
   db:
     image: postgres:18-alpine
@@ -19,6 +22,21 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+
+  app:
+    profiles: ['app'] # only with --profile app (npm run docker:up)
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://lutong:lutong@db:5432/lutong_bahay
+      BETTER_AUTH_URL: http://localhost:8080
+      BETTER_AUTH_SECRET: local-docker-only-secret-not-for-production-0123 # local only
+      TRUST_PROXY: '0' # no proxy in front locally
+    ports:
+      - '127.0.0.1:8080:3000'
 
 volumes:
   db-data:

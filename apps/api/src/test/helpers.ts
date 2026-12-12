@@ -19,10 +19,13 @@ export const TEST_DATABASE_URL =
  * An app for fast tests that never reach a database: nothing connects until a query runs,
  * so routes that don't touch the database (health with a fake check, 404s) work offline.
  */
-export function offlineApp(checkDb: () => Promise<void> = async () => {}) {
+export function offlineApp(
+  checkDb: () => Promise<void> = async () => {},
+  options: { rateLimit?: boolean; trustProxy?: number; webDist?: string } = {},
+) {
   const { db } = createDb('postgres://offline:offline@127.0.0.1:1/none');
-  const auth = createAuth({ db, env: TEST_ENV, rateLimit: false });
-  return createApp({ checkDb, auth, db, siteUrl: SITE_URL, rateLimit: false });
+  const auth = createAuth({ db, env: TEST_ENV, rateLimit: options.rateLimit ?? false });
+  return createApp({ checkDb, auth, db, siteUrl: SITE_URL, rateLimit: false, ...options });
 }
 
 /** An app on the real test database. Call `close()` in afterAll. */

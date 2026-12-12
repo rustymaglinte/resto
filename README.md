@@ -1,6 +1,6 @@
 # Lutong Bahay
 
-Website for Lutong Bahay, a Filipino home-cooking restaurant. The site is React, TypeScript and Vite; the API is Express on Node with Postgres (Drizzle ORM). The site is currently deployed to Cloudflare Workers as a static site; the full stack is moving to Railway.
+Website for Lutong Bahay, a Filipino home-cooking restaurant. The site is React, TypeScript and Vite; the API is Express on Node with Postgres (Drizzle ORM). In production one Docker container runs on Railway: the API serves the built site and `/api` together, with Railway's Postgres.
 
 ## Quick start
 
@@ -20,7 +20,7 @@ npm test           # unit tests only (Vitest, no database needed)
 npm run test:db    # API tests against the real test database (needs `npm run db:up`)
 npm run db:generate # after editing apps/api/src/db/schema.ts: write a new migration
 npm run db:down    # stop Postgres (data is kept in a Docker volume)
-npm run deploy     # check, then build and deploy to Cloudflare (run `npx cf login` once first)
+npm run docker:up  # run the production image locally on http://localhost:8080 (with Postgres)
 ```
 
 ## Editing content
@@ -96,6 +96,8 @@ Environment variables (an optional `apps/api/.env` is read in development):
 | `NODE_ENV` | `development` | `production` on Railway |
 | `BETTER_AUTH_URL` | `http://localhost:5173` (dev only) | **required** in production: the public site URL, e.g. `https://lutongbahay.com` |
 | `BETTER_AUTH_SECRET` | a fixed dev value | **required** in production: 32+ random characters (`openssl rand -base64 32`). Changing it signs everyone out |
+| `TRUST_PROXY` | `1` in production, `0` otherwise | proxies in front of the app (Railway: 1); used to find visitors' real IPs for rate limiting |
+| `MIGRATE_ON_START` | `true` in production, `false` otherwise | apply migrations and new dishes when the server starts |
 
 The database schema is in `apps/api/src/db/schema.ts`; migrations are generated into `apps/api/drizzle/` and committed. Never edit a migration that has already been applied anywhere; generate a new one.
 
@@ -139,7 +141,32 @@ If the owner forgets their password, reset it on the server with `npm run owner:
 
 ## Security headers and caching
 
-`apps/web/public/_headers` sets the Content-Security-Policy, frame protection, referrer policy and HSTS for every page, and lets browsers cache the build's fingerprinted `/assets/*` files for a year. If you add a new third-party service (analytics, a booking widget, another map provider), add its domain to the CSP there or the browser will block it.
+`apps/api/src/web.ts` sets the Content-Security-Policy, frame protection, referrer policy, permissions policy and (on HTTPS) HSTS for every response, gzips responses, and lets browsers cache the build's fingerprinted `/assets/*` files for a year. If you add a new third-party service (analytics, a booking widget, another map provider), add its domain to the CSP there or the browser will block it.
+
+## Deploying (Railway)
+
+The `Dockerfile` builds one image: the site is built into `apps/web/dist`, and the API serves it alongside `/api`. On every start the app applies database migrations and adds any new dishes, then starts serving; if a migration fails, the new version doesn't go live. `railway.json` tells Railway to build the Dockerfile and to wait for `/api/health` before switching traffic.
+
+**First-time setup**
+
+1. In Railway, create a project from this GitHub repo (it picks up `railway.json`), and add a **PostgreSQL** database to the project.
+2. On the app service, set these variables:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (reference to the Railway database) |
+   | `BETTER_AUTH_URL` | the public URL, e.g. `https://lutongbahay.com` (or the `*.up.railway.app` domain at first) |
+   | `BETTER_AUTH_SECRET` | output of `openssl rand -base64 32`; keep it secret, and don't change it casually (signs everyone out) |
+
+   `NODE_ENV=production` is already set in the image; Railway provides `PORT`. `TRUST_PROXY` defaults to `1` in production (Railway's proxy), so rate limits see each visitor's real IP.
+3. Under *Settings → Networking*, generate a domain (or add your own) and make sure it matches `BETTER_AUTH_URL`. Also update `apps/web/src/data/site.ts` to the same URL (used for social previews and search data).
+4. After the first deploy, create the owner account in the running container: `railway ssh`, then `node apps/api/src/cli/owner.ts create`.
+
+**Every deploy** after that is a push to the branch Railway watches. GitHub Actions (`.github/workflows/ci.yml`) runs the checks, the database tests and a Docker build on every pull request and push to `main`.
+
+**Backups**: turn on backups for the Postgres service in Railway. The orders in it are your accounting records.
+
+To try the production image locally: `npm run docker:up` (site and API on http://localhost:8080, using the Docker Postgres), then `docker compose exec app node apps/api/src/cli/owner.ts create`. `npm run db:down` stops it.
 
 ## How it works
 
@@ -158,7 +185,7 @@ apps/web/                    the React site (Vite)
   design/                    Figma export, palette and original PNGs (not shipped)
     source-images/           original image exports
   scripts/process-images.mjs PNG → WebP pipeline (crops the baked-in dish shadows)
-  public/                    favicon, social share image, security headers
+  public/                    favicon, social share image
   src/
     assets/images/           optimized WebP images (generated, do not hand-edit)
       hero/ story/ dishes/
@@ -167,7 +194,6 @@ apps/web/                    the React site (Vite)
     data/                    all editable content (except restaurant details)
     hooks/useReveal.ts       scroll-in animation
     styles/                  tokens.css (palette, type, spacing) and global.css
-  cloudflare.config.ts       Cloudflare Worker config (static assets, SPA fallback)
 apps/api/                    the Express API (runs TypeScript directly on Node)
   src/app.ts                 builds the app (routes, error handling); src/index.ts starts it
   src/auth/                  Better Auth setup, roles, sign-in guards, account helpers
@@ -180,7 +206,11 @@ apps/api/                    the Express API (runs TypeScript directly on Node)
   src/routes/                API routes (health, staff)
   src/db/                    schema, connection, migration runner
   drizzle/                   generated SQL migrations (commit these)
-docker-compose.yml           local Postgres
+  src/web.ts                 production: serves the built site, security headers
+docker-compose.yml           local Postgres (+ the production image with --profile app)
+Dockerfile                   production image (Railway builds this)
+railway.json                 Railway build and health-check settings
+.github/workflows/ci.yml     checks and tests on every pull request
 packages/shared/             code used by both the site and the API
   src/restaurant.ts          name, contact details, opening hours
   src/reservation.ts         reservation rules (slots, validation, statuses)

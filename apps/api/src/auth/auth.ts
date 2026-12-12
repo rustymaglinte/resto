@@ -16,6 +16,9 @@ const roles = {
   staff: ac.newRole({ user: [], session: [] }),
 } satisfies Record<Role, unknown>;
 
+/** Request header carrying the client IP that Express resolved (set in app.ts, read by the rate limiter). */
+export const CLIENT_IP_HEADER = 'x-lb-client-ip';
+
 export interface AuthOptions {
   db: Db;
   env: Pick<Env, 'NODE_ENV' | 'BETTER_AUTH_URL' | 'BETTER_AUTH_SECRET'>;
@@ -52,6 +55,7 @@ export function createAuth({ db, env, rateLimit = true }: AuthOptions) {
     },
     advanced: {
       cookiePrefix: 'lb',
+      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
       useSecureCookies: env.NODE_ENV === 'production',
     },
     telemetry: { enabled: false },

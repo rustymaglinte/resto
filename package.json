@@ -17,9 +17,9 @@
     "build": "npm run build -w @lutong-bahay/web",
     "preview": "npm run preview -w @lutong-bahay/web",
     "images": "npm run images -w @lutong-bahay/web",
-    "deploy": "npm run check && npm run deploy -w @lutong-bahay/web",
     "db:up": "docker compose up -d --wait db",
-    "db:down": "docker compose down",
+    "db:down": "docker compose --profile app down",
+    "docker:up": "docker compose --profile app up --build -d --wait",
     "db:generate": "npm run db:generate -w @lutong-bahay/api",
     "db:migrate": "npm run db:migrate -w @lutong-bahay/api",
     "lint": "eslint .",
@@ -27,7 +27,8 @@
     "test:db": "TEST_DB=1 vitest run --project api",
     "check": "tsc -b && eslint . && vitest run",
     "owner:create": "npm run owner:create -w @lutong-bahay/api",
-    "owner:reset-password": "npm run owner:reset-password -w @lutong-bahay/api"
+    "owner:reset-password": "npm run owner:reset-password -w @lutong-bahay/api",
+    "start": "npm run start -w @lutong-bahay/api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

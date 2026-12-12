@@ -20,6 +20,16 @@ const schema = (production: boolean) =>
     BETTER_AUTH_SECRET: production
       ? z.string().min(32, 'must be at least 32 characters')
       : z.string().min(32).default(DEV_AUTH_SECRET),
+    /**
+     * How many proxies sit in front of the app and append to X-Forwarded-For (Railway: 1). Used to find
+     * each visitor's real IP for rate limiting. 0 = use the direct connection (local development).
+     */
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(production ? 1 : 0),
+    /** Apply migrations and new dishes when the server starts (default on in production). */
+    MIGRATE_ON_START: z
+      .enum(['true', 'false'])
+      .default(production ? 'true' : 'false')
+      .transform((v) => v === 'true'),
   });
 
 export type Env = z.infer<ReturnType<typeof schema>>;

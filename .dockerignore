@@ -1,0 +1,12 @@
+# Keep the build context small and free of secrets and local state.
+.git
+.github
+**/node_modules
+**/dist
+**/.cloudflare
+**/*.log
+**/.env*
+**/*.local
+apps/web/design
+docker
+.DS_Store
