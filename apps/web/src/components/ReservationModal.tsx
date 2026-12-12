@@ -105,7 +105,7 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
   });
   const err = (key: keyof Form) =>
     errors[key] && (
-      <span id={`res-${key}-err`} className={styles.error} role="alert">
+      <span id={`res-${key}-err`} className={styles.error}>
         {errors[key]}
       </span>
     );

@@ -33,6 +33,7 @@ export function OrderPage() {
   const [error, setError] = useState<string | null>(null);
   const loadError = orderRes.error?.message ?? menuRes.error?.message ?? null;
   const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState(false);
   usePageTitle(order ? `Order #${order.number}` : 'Order');
 
   /** Runs a change; the API answers with the updated order. */
@@ -91,8 +92,20 @@ export function OrderPage() {
       )}
 
       <div className={open ? styles.pos : undefined}>
-        {open && <MenuPicker menu={menu} disabled={busy} onAdd={(menuItemId) => act('/items', 'POST', { menuItemId, quantity: 1 })} />}
-        <Ticket order={order} busy={busy} act={act} />
+        {/* Locked while taking payment, so the bill can't change under the payment being entered. */}
+        {open && (
+          <MenuPicker menu={menu} disabled={busy || paying} onAdd={(menuItemId) => act('/items', 'POST', { menuItemId, quantity: 1 })} />
+        )}
+        {/* Phones: the bill sits below the menu, so keep the total in view and one tap away. */}
+        {open && (
+          <a href="#bill" className={styles.billBar}>
+            <span>
+              Bill · {order.itemCount} {order.itemCount === 1 ? 'item' : 'items'}
+            </span>
+            <strong>{formatPeso(order.totalCentavos)}</strong>
+          </a>
+        )}
+        <Ticket order={order} busy={busy} act={act} paying={paying} setPaying={setPaying} />
       </div>
     </section>
   );
@@ -102,9 +115,9 @@ function MenuPicker({ menu, disabled, onAdd }: { menu: AdminMenuItem[]; disabled
   const [category, setCategory] = useState<string>(categories[0].id);
   return (
     <div className={styles.card}>
-      <div className={styles.chips} role="tablist" aria-label="Menu categories">
+      <div className={styles.chips} role="group" aria-label="Menu categories">
         {categories.map((c) => (
-          <button key={c.id} type="button" role="tab" aria-selected={category === c.id} onClick={() => setCategory(c.id)}>
+          <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
             {c.name.en}
           </button>
         ))}
@@ -127,20 +140,24 @@ function Ticket({
   order,
   busy,
   act,
+  paying,
+  setPaying,
 }: {
   order: OrderDetail;
   busy: boolean;
   act: (path: string, method: 'POST' | 'PATCH', body: unknown) => Promise<boolean>;
+  /** The payment panel is open (owned by OrderPage, which locks the menu meanwhile). */
+  paying: boolean;
+  setPaying: (paying: boolean) => void;
 }) {
   const { data: session } = useSession();
   const isOwner = !!session && roleOf(session.user) === 'owner';
-  const [paying, setPaying] = useState(false);
   const [voiding, setVoiding] = useState(false);
   const open = order.status === 'open';
   const canVoid = open || (order.status === 'paid' && isOwner);
 
   return (
-    <div className={styles.card}>
+    <div className={styles.card} id="bill">
       <h2>Bill</h2>
       {order.items.length === 0 ? (
         <p className={styles.muted}>{open ? 'Tap dishes to add them.' : 'No items.'}</p>
@@ -163,7 +180,10 @@ function Ticket({
                   >
                     −
                   </button>
-                  <span aria-label="Quantity">{line.quantity}</span>
+                  <span>
+                    <span className="visually-hidden">Quantity </span>
+                    {line.quantity}
+                  </span>
                   <button
                     type="button"
                     disabled={busy}
@@ -289,7 +309,11 @@ function describe(action: string, d: Record<string, unknown>): string {
   }
 }
 
+let nextRowId = 0;
+const newRow = (row: Omit<PaymentRow, 'id'>): PaymentRow => ({ id: ++nextRowId, ...row });
+
 interface PaymentRow {
+  id: number;
   method: PaymentMethod;
   amount: string;
   tendered: string;
@@ -308,7 +332,7 @@ function PaymentPanel({
   onPay: (payments: PaymentInput[]) => void;
   onCancel: () => void;
 }) {
-  const [rows, setRows] = useState<PaymentRow[]>([{ method: 'cash', amount: toPesoInput(total), tendered: '', reference: '' }]);
+  const [rows, setRows] = useState<PaymentRow[]>(() => [newRow({ method: 'cash', amount: toPesoInput(total), tendered: '', reference: '' })]);
   const [error, setError] = useState<string | null>(null);
 
   const parsed: PaymentInput[] = rows.map((r) => ({
@@ -338,7 +362,7 @@ function PaymentPanel({
     <form className={styles.payPanel} onSubmit={submit} noValidate>
       <h3 className={styles.subhead}>Take payment · {formatPeso(total)}</h3>
       {rows.map((r, i) => (
-        <div key={i} className={styles.payRow}>
+        <div key={r.id} className={styles.payRow}>
           <select aria-label="Method" value={r.method} onChange={(e) => setRow(i, { method: e.target.value as PaymentMethod })}>
             {PAYMENT_METHODS.map((m) => (
               <option key={m} value={m}>
@@ -372,7 +396,7 @@ function PaymentPanel({
         type="button"
         className={styles.linkButton}
         onClick={() =>
-          setRows((rs) => [...rs, { method: 'gcash', amount: remaining > 0 ? toPesoInput(remaining) : '', tendered: '', reference: '' }])
+          setRows((rs) => [...rs, newRow({ method: 'gcash', amount: remaining > 0 ? toPesoInput(remaining) : '', tendered: '', reference: '' })])
         }
       >
         + Split payment

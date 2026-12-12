@@ -1,5 +1,13 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import { MAX_QUANTITY, paymentProblems, type OrderType, type PaymentInput } from '@lutong-bahay/shared/orders';
+import { formatPeso } from '@lutong-bahay/shared/money';
+import {
+  MAX_LINE_TOTAL,
+  MAX_ORDER_TOTAL,
+  MAX_QUANTITY,
+  paymentProblems,
+  type OrderType,
+  type PaymentInput,
+} from '@lutong-bahay/shared/orders';
 import type { Role } from '@lutong-bahay/shared/roles';
 import { audit } from '../audit.ts';
 import type { Db } from '../db/client.ts';
@@ -46,6 +54,14 @@ async function lockOpen(tx: Tx, orderId: string): Promise<OrderRow | Refusal> {
   return order;
 }
 
+/** Refuses a change that would make a line or the order larger than the system handles. */
+function sizeProblem(order: OrderRow, line: { before: number; after: number }): Refusal | null {
+  if (line.after > MAX_LINE_TOTAL) return refuse(400, `One line can be at most ${formatPeso(MAX_LINE_TOTAL)}. Split it into separate orders.`);
+  if (order.totalCentavos - line.before + line.after > MAX_ORDER_TOTAL)
+    return refuse(400, `One order can be at most ${formatPeso(MAX_ORDER_TOTAL)}. Start a second order for the rest.`);
+  return null;
+}
+
 async function recalcTotal(tx: Tx, orderId: string): Promise<OrderRow> {
   const [order] = await tx
     .update(posOrder)
@@ -86,6 +102,9 @@ export async function addItem(
         ),
       );
     if (same && same.quantity + input.quantity > MAX_QUANTITY) return refuse(400, `At most ${MAX_QUANTITY} of one dish per line.`);
+    const before = same ? same.quantity * same.unitPriceCentavos : 0;
+    const tooBig = sizeProblem(order, { before, after: ((same?.quantity ?? 0) + input.quantity) * dish.priceCentavos });
+    if (tooBig) return tooBig;
 
     if (same) {
       await tx.update(orderItem).set({ quantity: same.quantity + input.quantity }).where(eq(orderItem.id, same.id));
@@ -127,6 +146,8 @@ export async function setItemQuantity(
       .from(orderItem)
       .where(and(eq(orderItem.id, itemId), eq(orderItem.orderId, orderId)));
     if (!line) return refuse(404, 'That line is not on this order.');
+    const tooBig = sizeProblem(order, { before: line.quantity * line.unitPriceCentavos, after: quantity * line.unitPriceCentavos });
+    if (tooBig) return tooBig;
     if (quantity === 0) await tx.delete(orderItem).where(eq(orderItem.id, itemId));
     else await tx.update(orderItem).set({ quantity }).where(eq(orderItem.id, itemId));
     await audit(tx, {

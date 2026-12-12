@@ -3,13 +3,12 @@ import { z } from 'zod';
 import type { Auth } from '../auth/auth.ts';
 import { requireAuth, requireRole } from '../auth/middleware.ts';
 import type { Db } from '../db/client.ts';
-import { sendFieldErrors } from '../validation.ts';
+import { isoDate, sendFieldErrors } from '../validation.ts';
 import { itemsCsv, ordersCsv, salesReport } from './reports.ts';
 
 const MAX_DAYS = 366;
-const ISO_DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a YYYY-MM-DD date.');
 const rangeSchema = z
-  .object({ from: ISO_DATE, to: ISO_DATE })
+  .object({ from: isoDate, to: isoDate })
   .refine((r) => r.from <= r.to, { message: '"From" must be on or before "to".', path: ['to'] })
   .refine((r) => (Date.parse(r.to) - Date.parse(r.from)) / 86_400_000 < MAX_DAYS, {
     message: `Pick a range of at most ${MAX_DAYS} days.`,

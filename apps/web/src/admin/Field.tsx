@@ -18,6 +18,7 @@ export function Field({ label, error, hint, ...input }: Props) {
         {...input}
       />
       {note && (
+        // Admin forms don't move focus to the first error, so errors announce themselves.
         <span id={noteId} className={error ? styles.error : styles.hint} role={error ? 'alert' : undefined}>
           {note}
         </span>

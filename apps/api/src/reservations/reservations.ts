@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { and, asc, count, eq, gte, sql, sum } from 'drizzle-orm';
+import { and, asc, count, eq, sql, sum } from 'drizzle-orm';
 import {
   transitionProblem,
   CODE_ALPHABET,
@@ -102,13 +102,15 @@ export async function findById(db: Db, id: string) {
   return row;
 }
 
-/** Upcoming bookings still waiting for a decision, soonest first. */
+/**
+ * Bookings still waiting for a decision, oldest date first. Includes ones whose date has passed without
+ * an answer, so they don't silently disappear: the screen shows them apart, to decline or cancel.
+ */
 export async function listPending(db: Db) {
-  const today = restaurantNow().date;
   return db
     .select()
     .from(reservation)
-    .where(and(eq(reservation.status, 'pending'), gte(reservation.date, today)))
+    .where(eq(reservation.status, 'pending'))
     .orderBy(asc(reservation.date), asc(reservation.time), asc(reservation.createdAt));
 }
 
@@ -124,10 +126,7 @@ export async function listForDate(db: Db, date: string) {
 /** Numbers for the dashboard. */
 export async function counts(db: Db) {
   const today = restaurantNow().date;
-  const [pending] = await db
-    .select({ n: count() })
-    .from(reservation)
-    .where(and(eq(reservation.status, 'pending'), gte(reservation.date, today)));
+  const [pending] = await db.select({ n: count() }).from(reservation).where(eq(reservation.status, 'pending'));
   const [todayRow] = await db
     .select({ bookings: count(), guests: sum(reservation.guests) })
     .from(reservation)

@@ -38,5 +38,9 @@ export type Env = z.infer<ReturnType<typeof schema>>;
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const result = schema(source.NODE_ENV === 'production').safeParse(source);
   if (!result.success) throw new Error(`Invalid environment variables:\n${z.prettifyError(result.error)}`);
+  // A real (HTTPS) site must never run on the public development secret, even if NODE_ENV was forgotten.
+  if (result.data.BETTER_AUTH_SECRET === DEV_AUTH_SECRET && result.data.BETTER_AUTH_URL.startsWith('https:')) {
+    throw new Error('Invalid environment variables:\nBETTER_AUTH_SECRET is the development default; set a real secret for an https site.');
+  }
   return result.data;
 }

@@ -135,12 +135,21 @@ describe('admin reservations', () => {
     expect(res.body.counts.pending).toBe(2);
   });
 
+  it('keeps past bookings that were never answered in the pending list', async () => {
+    const { code } = (await book()).body.reservation;
+    await db.update(reservation).set({ date: addDays(restaurantNow().date, -3) }).where(eq(reservation.code, code));
+    const res = await staff.get('/api/admin/reservations');
+    expect(res.body.reservations.map((r: { code: string }) => r.code)).toContain(code);
+    expect(res.body.counts.pending).toBe(1);
+  });
+
   it('lists every booking on a date', async () => {
     const { date } = openDate();
     await book();
     const res = await owner.get(`/api/admin/reservations?date=${date}`);
     expect(res.body.reservations).toHaveLength(1);
     expect((await owner.get('/api/admin/reservations?date=yesterday')).status).toBe(400);
+    expect((await owner.get('/api/admin/reservations?date=2026-02-30')).status).toBe(400); // was a server error
   });
 
   it('confirms, then completes, recording who did what', async () => {

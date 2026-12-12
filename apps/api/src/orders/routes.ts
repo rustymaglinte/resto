@@ -13,11 +13,9 @@ import type { Role } from '@lutong-bahay/shared/roles';
 import type { Auth } from '../auth/auth.ts';
 import { requireAuth, requireRole, sessionOf } from '../auth/middleware.ts';
 import type { Db } from '../db/client.ts';
-import { parseBody, sendFieldErrors } from '../validation.ts';
+import { isoDate, isUuid, parseBody, sendFieldErrors } from '../validation.ts';
 import { addItem, getOrder, listOrders, openOrder, payOrder, setItemQuantity, updateDetails, voidOrder, type Refusal } from './orders.ts';
 
-const ISO_DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a YYYY-MM-DD date.');
-const uuid = z.uuid();
 const amount = z.number().int().positive().max(MAX_AMOUNT);
 
 const openSchema = z.object({
@@ -31,7 +29,8 @@ const detailsSchema = z
     tableLabel: z.string().trim().max(TABLE_LABEL_MAX).nullable(),
     note: z.string().trim().max(ORDER_NOTE_MAX).nullable(),
   })
-  .partial();
+  .partial()
+  .refine((c) => Object.keys(c).length > 0, 'Nothing to change.');
 const addItemSchema = z.object({
   menuItemId: z.string().min(1).max(100),
   quantity: z.number().int().min(1).max(MAX_QUANTITY).default(1),
@@ -86,7 +85,7 @@ export function adminOrdersRouter(auth: Auth, db: Db): Router {
 
   /** 404s ids that aren't UUIDs before they reach the database. */
   router.param('id', (_req, res, next, id) => {
-    if (!uuid.safeParse(id).success) {
+    if (!isUuid(id)) {
       res.status(404).json({ error: 'Order not found.' });
       return;
     }
@@ -95,7 +94,7 @@ export function adminOrdersRouter(auth: Auth, db: Db): Router {
 
   router.get('/', async (req, res) => {
     if (req.query.date !== undefined) {
-      const date = ISO_DATE.safeParse(req.query.date);
+      const date = isoDate.safeParse(req.query.date);
       if (!date.success) return sendFieldErrors(res, { date: date.error.issues[0].message });
       res.json({ orders: await listOrders(db, { date: date.data }) });
     } else {
@@ -134,7 +133,7 @@ export function adminOrdersRouter(auth: Auth, db: Db): Router {
   router.patch('/:id/items/:itemId', async (req, res) => {
     const body = parseBody(quantitySchema, req.body, res);
     if (!body) return;
-    if (!uuid.safeParse(req.params.itemId).success) {
+    if (!isUuid(req.params.itemId)) {
       res.status(404).json({ error: 'That line is not on this order.' });
       return;
     }

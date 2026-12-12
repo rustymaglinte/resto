@@ -1,5 +1,13 @@
 import type { Response } from 'express';
-import type { z } from 'zod';
+import { z } from 'zod';
+import { isRealDate } from '@lutong-bahay/shared/reservation';
+
+/** A real calendar date as YYYY-MM-DD ("2026-02-30" is refused, not passed on to Postgres). */
+export const isoDate = z.string().refine(isRealDate, 'Use a real date as YYYY-MM-DD.');
+
+const uuidSchema = z.uuid();
+/** Ids are UUIDs; anything else can't exist, so routes answer 404 without asking the database. */
+export const isUuid = (id: string) => uuidSchema.safeParse(id).success;
 
 /** Sends 400 with one message per field, in the shape the site's forms expect. */
 export function sendFieldErrors(res: Response, fields: Record<string, string | undefined>) {

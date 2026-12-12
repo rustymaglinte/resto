@@ -22,7 +22,8 @@ export function publicMenuRouter(db: Db): Router {
 
 const changesSchema = z
   .object({
-    priceCentavos: z.number().int().min(0).max(MAX_AMOUNT),
+    // At least ₱0.01: a ₱0 order can't be paid. Give something away by voiding its line instead (logged).
+    priceCentavos: z.number().int().min(1).max(MAX_AMOUNT),
     available: z.boolean(),
     active: z.boolean(),
   })

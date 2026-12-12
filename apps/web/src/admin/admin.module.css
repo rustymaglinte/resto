@@ -295,7 +295,7 @@
   font: inherit;
   cursor: pointer;
 }
-.tabs button[aria-selected='true'] {
+.tabs button[aria-pressed='true'] {
   color: var(--white);
   border-bottom-color: var(--accent-text);
 }
@@ -602,7 +602,7 @@
   font-size: 0.9rem;
   cursor: pointer;
 }
-.chips button[aria-selected='true'] {
+.chips button[aria-pressed='true'] {
   background: var(--white);
   border-color: var(--white);
   color: var(--forest);
@@ -775,6 +775,14 @@ a.secondary {
   text-align: right;
 }
 
+/* Phone POS: sticky bill summary (hidden on wide screens, where the bill is beside the menu) */
+.billBar {
+  display: none;
+}
+.card:has(> .table) {
+  overflow-x: auto;
+}
+
 /* Login */
 .loginPage {
   display: grid;
@@ -796,7 +804,57 @@ a.secondary {
   text-align: center;
 }
 
+@media (max-width: 900px) {
+  .billBar {
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 5;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 3.25rem;
+    padding: 0.6rem 1.1rem;
+    border-radius: var(--radius);
+    background: var(--white);
+    color: var(--forest);
+    text-decoration: none;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  }
+  .billBar strong {
+    font-size: 1.2rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .pos {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  #bill {
+    scroll-margin-top: 1rem;
+  }
+}
+
 @media (max-width: 720px) {
+  .bar {
+    gap: 0.5rem 1rem;
+  }
+  /* The owner has seven links: one scrollable row instead of overflowing the page. */
+  .nav {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 1.25rem;
+  }
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+  .nav a {
+    flex: none;
+    white-space: nowrap;
+  }
+  .main {
+    padding-top: 1.25rem;
+  }
   .grid3,
   .resetForm {
     grid-template-columns: 1fr;
@@ -809,4 +867,43 @@ a.secondary {
   .who {
     margin-left: 0;
   }
+}
+
+/* Touch screens: controls at least ~44px tall/wide (WCAG target size). */
+@media (pointer: coarse) {
+  .primary,
+  .secondary,
+  .dayPicker input,
+  .priceForm input,
+  .payRow input,
+  .payRow select {
+    min-height: 2.75rem;
+  }
+  .qty button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .chips button {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+  }
+  .nav a {
+    padding: 0.7rem 0;
+  }
+  .linkButton {
+    min-height: 2.75rem;
+  }
+  .toggle {
+    min-height: 2.75rem;
+  }
+  .toggle input {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+}
+
+.sectionHead {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 1.1rem;
+  color: var(--white);
 }

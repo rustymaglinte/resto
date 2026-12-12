@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { createApp } from './app.ts';
 import { createAuth } from './auth/auth.ts';
 import { createDb, pingDb } from './db/client.ts';
@@ -7,6 +9,10 @@ import { DEFAULT_WEB_DIST } from './web.ts';
 import { loadEnv } from './env.ts';
 
 const env = loadEnv();
+if (env.NODE_ENV === 'production' && !existsSync(path.join(DEFAULT_WEB_DIST, 'index.html'))) {
+  // The image always contains the site; if it doesn't, fail the deploy rather than serve only the API.
+  throw new Error(`The built site is missing (${DEFAULT_WEB_DIST}). Run \`npm run build\` before starting in production.`);
+}
 const { db, pool } = createDb(env.DATABASE_URL);
 const auth = createAuth({ db, env });
 if (env.MIGRATE_ON_START) {

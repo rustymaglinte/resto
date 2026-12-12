@@ -30,11 +30,11 @@ export function OrdersPage() {
       <h1 className={styles.title}>Orders</h1>
       <NewOrderForm />
 
-      <div className={styles.tabs} role="tablist" aria-label="Order views">
-        <button type="button" role="tab" aria-selected={!date} onClick={() => setParams({})}>
+      <div className={styles.tabs} role="group" aria-label="Order views">
+        <button type="button" aria-pressed={!date} onClick={() => setParams({})}>
           Open{!date && orders ? ` (${orders.length})` : ''}
         </button>
-        <button type="button" role="tab" aria-selected={!!date} onClick={() => setParams({ date: date ?? today })}>
+        <button type="button" aria-pressed={!!date} onClick={() => setParams({ date: date ?? today })}>
           By day
         </button>
       </div>

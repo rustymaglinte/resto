@@ -20,6 +20,10 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 };
 
 export const MAX_QUANTITY = 99;
+/** One order line (quantity × price) is at most ₱1,000,000. */
+export const MAX_LINE_TOTAL = 100_000_000;
+/** One order is at most ₱10,000,000: what ten split payments of ₱1,000,000 can cover, well inside the database's limits. */
+export const MAX_ORDER_TOTAL = 1_000_000_000;
 export const TABLE_LABEL_MAX = 20;
 export const ORDER_NOTE_MAX = 300;
 export const VOID_REASON_MIN = 3;

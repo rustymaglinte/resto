@@ -103,7 +103,7 @@ The database schema is in `apps/api/src/db/schema.ts`; migrations are generated 
 
 ## Reservations
 
-Every booking starts as **pending**. In *Admin → Reservations* (owner and staff), the *Pending* tab lists upcoming bookings waiting for a decision, and *By day* shows one date with guests per time slot. From there:
+Every booking starts as **pending**. In *Admin → Reservations* (owner and staff), the *Pending* tab lists bookings waiting for a decision (ones whose date passed without an answer are listed apart, to decline or cancel; the guest's page then says the request wasn't confirmed), and *By day* shows one date with guests per time slot. From there:
 
 ```
 pending ──► confirmed ──► completed
@@ -118,9 +118,9 @@ The site sends no emails: the team contacts guests by phone, and email on the fo
 
 ## Menu prices, orders and reports
 
-**Prices** live in the database (integer centavos). On startup and on `npm run db:migrate`, any dish in `packages/shared/src/menu.ts` that isn't in the database yet is added at its starting price; existing prices are never overwritten. In *Admin → Menu* the owner changes prices and takes dishes off the menu; staff can mark a dish *sold out* for the day. Every change is logged. The public menu shows current prices.
+**Prices** live in the database (integer centavos). On startup and on `npm run db:migrate`, any dish in `packages/shared/src/menu.ts` that isn't in the database yet is added at its starting price; existing prices are never overwritten. In *Admin → Menu* the owner changes prices (minimum ₱0.01; to give something away, void its line with a reason) and takes dishes off the menu; staff can mark a dish *sold out* for the day. Every change is logged. The public menu shows current prices.
 
-**Orders** (*Admin → Orders*, owner and staff) work like a simple POS: open a dine-in (optional table) or takeout order, tap dishes to add them, adjust quantities, then take payment. Each line keeps the name and price it had when ordered, so later price changes never rewrite past orders. Payment methods: cash (with change), card, GCash, Maya, bank transfer; a bill can be split across several, and the payments must add up to the total exactly. Paid orders can't be edited.
+**Orders** (*Admin → Orders*, owner and staff) work like a simple POS: open a dine-in (optional table) or takeout order, tap dishes to add them, adjust quantities, then take payment. Each line keeps the name and price it had when ordered, so later price changes never rewrite past orders. Payment methods: cash (with change), card, GCash, Maya, bank transfer; a bill can be split across several, and the payments must add up to the total exactly. Paid orders can't be edited. Limits: 99 of a dish per line, ₱1,000,000 per line and ₱10,000,000 per order (start a second order beyond that).
 
 **Voids** need a reason. Staff can void an unpaid order; only the owner can void a paid one, which is a **refund**. Nothing is ever deleted.
 
@@ -143,7 +143,9 @@ Two roles (`packages/shared/src/roles.ts`):
 
 Nobody can sign up. The owner account is created on the server with `npm run owner:create`; staff accounts are created by the owner, who shares a temporary password that staff change under *My account*. Accounts are never deleted, only disabled (which signs them out at once), so records like orders always keep their author.
 
-If the owner forgets their password, reset it on the server with `npm run owner:reset-password` (on Railway: `railway ssh`, then run it there). Sign-in is limited to 5 attempts per minute.
+If the owner forgets their password, reset it on the server with `npm run owner:reset-password` (on Railway: `railway ssh`, then run it there). Sign-in is limited to 5 attempts per minute per IP address.
+
+Known limits of the rate limiting: counts are per IP (no per-account lockout) and kept in memory, so they reset on redeploy and are per instance. They rely on `TRUST_PROXY` matching the number of proxies in front of the app (Railway: 1). If sign-ins from different people start getting "Too many attempts" together, every visitor is being seen as the proxy's address: check `TRUST_PROXY`.
 
 ## Security headers and caching
 

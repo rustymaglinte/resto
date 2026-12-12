@@ -5,7 +5,7 @@ import type { Auth } from '../auth/auth.ts';
 import { requireAuth, requireRole, sessionOf } from '../auth/middleware.ts';
 import type { Db } from '../db/client.ts';
 import { rateLimit } from '../rate-limit.ts';
-import { parseBody, sendFieldErrors } from '../validation.ts';
+import { isoDate, isUuid, parseBody, sendFieldErrors } from '../validation.ts';
 import {
   adminView,
   changeStatus,
@@ -66,7 +66,6 @@ export function publicReservationsRouter(db: Db, { limit = true } = {}): Router 
   return router;
 }
 
-const ISO_DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a YYYY-MM-DD date.');
 
 /**
  * Admin reservation endpoints (owner and staff):
@@ -86,7 +85,7 @@ export function adminReservationsRouter(auth: Auth, db: Db): Router {
     const date = req.query.date;
     let rows;
     if (date !== undefined) {
-      const parsed = ISO_DATE.safeParse(date);
+      const parsed = isoDate.safeParse(date);
       if (!parsed.success) return sendFieldErrors(res, { date: parsed.error.issues[0].message });
       rows = await listForDate(db, parsed.data);
     } else {
@@ -95,9 +94,8 @@ export function adminReservationsRouter(auth: Auth, db: Db): Router {
     res.json({ reservations: rows.map(adminView), counts: await counts(db) });
   });
 
-  const uuid = z.uuid();
   async function load(id: string) {
-    return uuid.safeParse(id).success ? findById(db, id) : undefined;
+    return isUuid(id) ? findById(db, id) : undefined;
   }
 
   router.get('/:id', async (req, res) => {
@@ -121,7 +119,7 @@ export function adminReservationsRouter(auth: Auth, db: Db): Router {
     const body = parseBody(statusSchema, req.body, res);
     if (!body) return;
     const id = String(req.params.id);
-    if (!uuid.safeParse(id).success) {
+    if (!isUuid(id)) {
       res.status(404).json({ error: 'Reservation not found.' });
       return;
     }
@@ -141,7 +139,7 @@ export function adminReservationsRouter(auth: Auth, db: Db): Router {
     const body = parseBody(z.object({ note: z.string().max(1000) }), req.body, res);
     if (!body) return;
     const id = String(req.params.id);
-    const row = uuid.safeParse(id).success ? await setAdminNote(db, id, body.note) : undefined;
+    const row = isUuid(id) ? await setAdminNote(db, id, body.note) : undefined;
     if (!row) {
       res.status(404).json({ error: 'Reservation not found.' });
       return;

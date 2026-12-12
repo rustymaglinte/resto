@@ -5,6 +5,7 @@ import {
   addDays,
   formatCode,
   formatDateLong,
+  hasStarted,
   isRealDate,
   restaurantNow,
   STATUS_LABELS,
@@ -40,16 +41,20 @@ export function ReservationsPage() {
   const { data, error, reload } = useReservations(date ? `?date=${date}` : '');
 
   const showDay = (d: string) => setParams({ date: d });
+  // On the Pending tab, bookings whose time has passed without an answer are shown apart.
+  const all = data?.reservations ?? [];
+  const expired = view === 'pending' ? all.filter((r) => hasStarted(r.date, r.time)) : [];
+  const upcoming = view === 'pending' ? all.filter((r) => !hasStarted(r.date, r.time)) : all;
 
   return (
     <section>
       <h1 className={styles.title}>Reservations</h1>
 
-      <div className={styles.tabs} role="tablist" aria-label="Reservation views">
-        <button type="button" role="tab" aria-selected={view === 'pending'} onClick={() => setParams({})}>
+      <div className={styles.tabs} role="group" aria-label="Reservation views">
+        <button type="button" aria-pressed={view === 'pending'} onClick={() => setParams({})}>
           Pending{data && data.counts.pending > 0 ? ` (${data.counts.pending})` : ''}
         </button>
-        <button type="button" role="tab" aria-selected={view === 'day'} onClick={() => showDay(date ?? today)}>
+        <button type="button" aria-pressed={view === 'day'} onClick={() => showDay(date ?? today)}>
           By day
         </button>
       </div>
@@ -87,9 +92,22 @@ export function ReservationsPage() {
         </div>
       )}
 
+      {data && view === 'pending' && expired.length > 0 && (
+        <>
+          <h2 className={styles.sectionHead}>Date passed, never answered ({expired.length})</h2>
+          <p className={styles.muted}>Decline or cancel these so they leave this list.</p>
+          <ul className={styles.resList}>
+            {expired.map((r) => (
+              <ReservationCard key={r.id} r={r} showDate onChanged={reload} />
+            ))}
+          </ul>
+          {upcoming.length > 0 && <h2 className={styles.sectionHead}>Upcoming</h2>}
+        </>
+      )}
+
       {data && (
         <ul className={styles.resList}>
-          {data.reservations.map((r) => (
+          {upcoming.map((r) => (
             <ReservationCard key={r.id} r={r} showDate={view === 'pending'} onChanged={reload} />
           ))}
         </ul>

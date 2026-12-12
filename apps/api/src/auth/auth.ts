@@ -56,7 +56,9 @@ export function createAuth({ db, env, rateLimit = true }: AuthOptions) {
     advanced: {
       cookiePrefix: 'lb',
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
-      useSecureCookies: env.NODE_ENV === 'production',
+      // Secure cookies whenever the site is served over HTTPS (not tied to NODE_ENV, so a local
+      // production build on http://localhost still signs in, including in Safari).
+      useSecureCookies: new URL(env.BETTER_AUTH_URL).protocol === 'https:',
     },
     telemetry: { enabled: false },
     plugins: [

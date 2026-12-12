@@ -69,6 +69,7 @@ describe('menu prices', () => {
   });
 
   it('validates price changes', async () => {
+    expect((await patch(owner, '/api/admin/menu/adobo', { priceCentavos: 0 })).status).toBe(400); // a ₱0 order couldn't be paid
     expect((await patch(owner, '/api/admin/menu/adobo', { priceCentavos: 345.5 })).status).toBe(400);
     expect((await patch(owner, '/api/admin/menu/adobo', { priceCentavos: -1 })).status).toBe(400);
     expect((await patch(owner, '/api/admin/menu/adobo', {})).status).toBe(400);
@@ -190,6 +191,28 @@ describe('orders', () => {
     const today = (await staff.get(`/api/admin/orders?date=${restaurantNow().date}`)).body.orders;
     expect(today).toHaveLength(2);
     expect(today.find((o: { id: string }) => o.id === b.id)).toMatchObject({ status: 'paid', itemCount: 1, totalCentavos: 12500 });
+  });
+
+  it('refuses lines and orders larger than the system handles, without a server error', async () => {
+    await patch(owner, '/api/admin/menu/seafood-special', { priceCentavos: 50_000_000 }).expect(200); // ₱500,000
+    const order = await newOrder();
+    const line = (await addItem(order.id, 'seafood-special', 2)).body.order.items[0]; // ₱1,000,000: the line limit
+    const tooBigLine = await addItem(order.id, 'seafood-special', 1);
+    expect(tooBigLine.status).toBe(400);
+    expect(tooBigLine.body.error).toMatch(/One line can be at most ₱1,000,000/);
+    expect((await patch(staff, `/api/admin/orders/${order.id}/items/${line.id}`, { quantity: 3 })).status).toBe(400);
+
+    await patch(owner, '/api/admin/menu/beef-bulalo', { priceCentavos: 100_000_000 }).expect(200);
+    for (let i = 0; i < 9; i++) await addItem(order.id, 'beef-bulalo', 1, staff, `seat ${i}`).expect(200); // ₱10,000,000 in total
+    const tooBigOrder = await addItem(order.id, 'turon');
+    expect(tooBigOrder.status).toBe(400);
+    expect(tooBigOrder.body.error).toMatch(/One order can be at most ₱10,000,000/);
+  });
+
+  it('rejects an empty change and impossible dates with 400, not a server error', async () => {
+    const order = await newOrder();
+    expect((await patch(staff, `/api/admin/orders/${order.id}`, {})).status).toBe(400);
+    expect((await staff.get('/api/admin/orders?date=2026-02-30')).status).toBe(400);
   });
 
   it('404s unknown orders', async () => {
@@ -333,6 +356,9 @@ describe('reports (owner only)', () => {
   });
 
   it('validates the date range', async () => {
+    const impossible = await owner.get('/api/admin/reports/sales?from=2026-02-30&to=2026-03-01');
+    expect(impossible.status).toBe(400);
+    expect(impossible.body.fields.from).toMatch(/real date/);
     expect((await owner.get('/api/admin/reports/sales?from=2026-12-10&to=2026-12-01')).status).toBe(400);
     expect((await owner.get('/api/admin/reports/sales?from=2024-01-01&to=2026-12-01')).status).toBe(400);
     expect((await owner.get('/api/admin/reports/sales')).status).toBe(400);

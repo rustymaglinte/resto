@@ -32,6 +32,13 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...PROD, BETTER_AUTH_SECRET: 'too-short' })).toThrow(/32 characters/);
   });
 
+  it('refuses the development secret for an https site, even without NODE_ENV=production', () => {
+    expect(() => loadEnv({ BETTER_AUTH_URL: 'https://lutongbahay.com' })).toThrow(/development default/);
+    expect(loadEnv({ BETTER_AUTH_URL: 'https://lutongbahay.com', BETTER_AUTH_SECRET: 'b'.repeat(32) }).BETTER_AUTH_URL).toBe(
+      'https://lutongbahay.com',
+    );
+  });
+
   it('reads PORT as a number and rejects nonsense', () => {
     expect(loadEnv({ PORT: '8080' }).PORT).toBe(8080);
     expect(() => loadEnv({ PORT: 'eighty' })).toThrow(/PORT/);

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { formatTime, restaurant, telHref } from '@lutong-bahay/shared/restaurant';
-import { formatCode, formatDateLong, normalizeCode, STATUS_LABELS, type Status } from '@lutong-bahay/shared/reservation';
+import { formatCode, formatDateLong, hasStarted, normalizeCode, STATUS_LABELS, type Status } from '@lutong-bahay/shared/reservation';
 import { api, ApiError } from '../lib/api';
 import { usePageTitle } from '../ui/usePageTitle';
 import menu from './Menu.module.css';
@@ -74,7 +74,11 @@ function Details({ r }: { r: PublicReservation }) {
     <div className={styles.panel}>
       <p className={styles.greeting}>Hello, {r.firstName}!</p>
       <p className={`${styles.status} ${styles[r.status]}`}>{STATUS_LABELS[r.status]}</p>
-      <p>{MESSAGES[r.status]}</p>
+      <p>
+        {r.status === 'pending' && hasStarted(r.date, r.time)
+          ? 'We weren’t able to confirm this request before the date. Please call us, or make a new reservation.'
+          : MESSAGES[r.status]}
+      </p>
       <dl className={styles.details}>
         <dt>Date</dt>
         <dd>{formatDateLong(r.date)}</dd>
