@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { PASSWORD_MIN, type Role } from '@lutong-bahay/shared/roles';
 import { usePageTitle } from '../ui/usePageTitle';
-import { api, ApiError } from './api';
+import { api, ApiError } from '../lib/api';
 import { Field } from './Field';
 import styles from './admin.module.css';
 

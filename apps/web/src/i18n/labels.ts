@@ -20,6 +20,7 @@ export const labels = {
   getDirections: { fil: 'Paano Pumunta Rito', en: 'Get directions' },
   requestReservation: { fil: 'Ipadala ang Reserbasyon', en: 'Request reservation' },
   done: { fil: 'Sige, salamat', en: 'Done' },
+  viewReservation: { fil: 'Tingnan ang reserbasyon', en: 'View reservation' },
   close: { fil: 'Isara', en: 'Close' },
 
   seeFullMenu: { fil: 'Tingnan ang Buong Menu', en: 'See the full menu' },

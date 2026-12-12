@@ -15,6 +15,13 @@
       "when": 1797046024124,
       "tag": "0001_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797046439337,
+      "tag": "0002_reservations",
+      "breakpoints": true
     }
   ]
 }

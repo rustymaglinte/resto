@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage';
 import { MenuPage } from './pages/MenuPage';
 import { CategoryPage } from './pages/CategoryPage';
 import { CreditsPage } from './pages/CreditsPage';
+import { ReservationPage } from './pages/ReservationPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { hoursProblems } from '@lutong-bahay/shared/restaurant';
 
@@ -24,6 +25,7 @@ const router = createBrowserRouter([
       { path: '/menu', element: <MenuPage /> },
       { path: '/menu/:category', element: <CategoryPage /> },
       { path: '/credits', element: <CreditsPage /> },
+      { path: '/reservation/:code', element: <ReservationPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

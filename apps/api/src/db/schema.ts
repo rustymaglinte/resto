@@ -5,7 +5,8 @@
 // Tables arrive with the features that need them: auth (phase 2), reservations (phase 3),
 // menu prices and orders (phase 4).
 import { sql } from 'drizzle-orm';
-import { boolean, index, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, pgEnum, pgTable, smallint, text, time, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { STATUSES } from '@lutong-bahay/shared/reservation';
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 const updatedAt = () =>
@@ -95,4 +96,54 @@ export const verification = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [index('verification_identifier_idx').on(t.identifier)],
+);
+
+// ─── Reservations ──────────────────────────────────────────────────────────────────────────
+
+export const reservationStatus = pgEnum('reservation_status', STATUSES);
+
+/** Table bookings made by guests on the site. Never deleted; the status records what happened. */
+export const reservation = pgTable(
+  'reservation',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** Public reference the guest uses to check their booking, e.g. K7Q9X3MP (shown as K7Q9-X3MP). */
+    code: text().notNull().unique(),
+    name: text().notNull(),
+    email: text(),
+    phone: text().notNull(),
+    /** Restaurant-local (Manila) date and time of the booking. */
+    date: date({ mode: 'string' }).notNull(),
+    time: time().notNull(),
+    guests: smallint().notNull(),
+    occasion: text(),
+    notes: text(),
+    status: reservationStatus().notNull().default('pending'),
+    /** Internal note for the team; never shown to the guest. */
+    adminNote: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('reservation_date_time_idx').on(t.date, t.time),
+    index('reservation_status_date_idx').on(t.status, t.date),
+    check('reservation_guests_range', sql`${t.guests} between 1 and 100`),
+  ],
+);
+
+/** History of each reservation: created (by the guest), then every status change and who made it. */
+export const reservationEvent = pgTable(
+  'reservation_event',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    reservationId: uuid()
+      .notNull()
+      .references(() => reservation.id),
+    status: reservationStatus().notNull(),
+    /** Admin who made the change; null when the guest created the booking. */
+    actorId: text().references(() => user.id),
+    note: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('reservation_event_reservation_idx').on(t.reservationId, t.createdAt)],
 );

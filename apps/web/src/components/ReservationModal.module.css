@@ -92,8 +92,40 @@
   line-height: 1.1;
   color: var(--white);
 }
-.done a {
+.done a,
+.hint a,
+.error a {
   color: var(--white);
+}
+.code {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+  padding: 1rem;
+  border: 1px dashed rgba(255, 255, 255, 0.4);
+  border-radius: var(--radius);
+}
+.code span {
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.code strong {
+  font-size: 1.75rem;
+  letter-spacing: 0.12em;
+  color: var(--white);
+  font-variant-numeric: tabular-nums;
+}
+.doneActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 1.5rem;
+}
+.textLink {
+  font-size: 1.05rem;
 }
 
 @media (max-width: 560px) {

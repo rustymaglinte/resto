@@ -29,6 +29,7 @@ export function AdminLayout() {
           <NavLink to="/admin" end>
             Dashboard
           </NavLink>
+          <NavLink to="/admin/reservations">Reservations</NavLink>
           {role === 'owner' && <NavLink to="/admin/staff">Staff</NavLink>}
           <NavLink to="/admin/account">My account</NavLink>
         </nav>

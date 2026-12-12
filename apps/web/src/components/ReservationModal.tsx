@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { formatTime, restaurant, telHref } from '@lutong-bahay/shared/restaurant';
 import {
   addDays,
-  buildMailto,
   EMPTY,
+  formatCode,
+  formatDateLong,
   MAX_DAYS_AHEAD,
+  MAX_GUESTS,
   NOTES_MAX,
   OCCASIONS,
   restaurantNow,
@@ -13,16 +16,26 @@ import {
   type Errors,
   type Form,
 } from '@lutong-bahay/shared/reservation';
+import { api, ApiError } from '../lib/api';
 import { Button } from './Button';
 import { Modal } from './Modal';
 import styles from './ReservationModal.module.css';
 import { useLang } from '../i18n/lang';
 import { labels } from '../i18n/labels';
 
+interface Booked {
+  code: string;
+  date: string;
+  time: string;
+  guests: number;
+}
+
 export function ReservationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [form, setForm] = useState<Form>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
-  const [sentHref, setSentHref] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [booked, setBooked] = useState<(Booked & { phone: string }) | null>(null);
   const { lang } = useLang();
 
   const today = restaurantNow().date;
@@ -45,26 +58,42 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setSentHref(null);
+      setBooked(null);
       setErrors({});
+      setFormError(null);
     }
   }
 
-  const handleClose = onClose;
+  const focusFirst = (errs: Errors) => {
+    const first = Object.keys(errs)[0];
+    if (first) document.getElementById(`res-${first}`)?.focus();
+  };
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    // Check here first for instant feedback; the server checks again with the same rules.
     const errs = validate(form);
     setErrors(errs);
-    const first = Object.keys(errs)[0];
-    if (first) {
-      document.getElementById(`res-${first}`)?.focus();
-      return;
+    setFormError(null);
+    if (Object.keys(errs).length) return focusFirst(errs);
+
+    setBusy(true);
+    try {
+      const { reservation } = await api<{ reservation: Booked }>('/reservations', { method: 'POST', body: form });
+      setBooked({ ...reservation, phone: form.phone.trim() });
+      setForm(EMPTY);
+    } catch (err) {
+      const apiErr = err as ApiError;
+      if (Object.keys(apiErr.fields).length) {
+        setErrors(apiErr.fields as Errors);
+        focusFirst(apiErr.fields as Errors);
+      } else {
+        setFormError(apiErr.message);
+      }
+    } finally {
+      setBusy(false);
     }
-    const href = buildMailto(form);
-    window.location.href = href;
-    setSentHref(href);
-    setForm(EMPTY);
   };
 
   const field = (key: keyof Form) => ({
@@ -83,21 +112,30 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
 
   return (
     // The form is English-only; its translated buttons carry lang={lang}.
-    <Modal open={open} onClose={handleClose} lang="en" title={sentHref ? 'Almost there!' : 'Reserve a table'}>
-      {sentHref ? (
+    <Modal open={open} onClose={onClose} lang="en" title={booked ? 'Request received' : 'Reserve a table'}>
+      {booked ? (
         <div className={styles.done}>
           <h3>Salamat!</h3>
           <p>
-            Your email app should now be open with your reservation details filled in. Just press <strong>Send</strong>{' '}
-            and we will confirm your table by reply.
+            We have your request for <strong>{booked.guests}</strong> on{' '}
+            <strong>
+              {formatDateLong(booked.date)} at {formatTime(booked.time)}
+            </strong>
+            . We will call or text you on <strong>{booked.phone}</strong> to confirm your table.
           </p>
+          <div className={styles.code}>
+            <span>Your reference</span>
+            <strong>{formatCode(booked.code)}</strong>
+          </div>
           <p className={styles.note}>
-            Nothing opened? <a href={sentHref}>Try again</a>, or email us directly at{' '}
-            <a href={`mailto:${restaurant.email}`}>{restaurant.email}</a> or call{' '}
+            Keep this code to check your booking at any time. Need to change something? Call us on{' '}
             <a href={telHref}>{restaurant.phone}</a>.
           </p>
-          <div>
-            <Button onClick={handleClose} lang={lang}>
+          <div className={styles.doneActions}>
+            <Link to={`/reservation/${booked.code}`} className={styles.textLink} onClick={onClose} lang={lang}>
+              {labels.viewReservation[lang]}
+            </Link>
+            <Button onClick={onClose} lang={lang}>
               {labels.done[lang]}
             </Button>
           </div>
@@ -105,8 +143,7 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
       ) : (
         <form className={styles.form} onSubmit={submit} noValidate>
           <p className={styles.lead}>
-            Tell us when you would like to visit. We will open an email to {restaurant.email} with your details ready
-            to send.
+            Tell us when you would like to visit. We will call or text you to confirm your table.
           </p>
 
           <div className={`${styles.field} ${styles.full}`}>
@@ -116,15 +153,15 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
           </div>
 
           <div className={styles.field}>
-            <label htmlFor="res-email">Email</label>
-            <input {...field('email')} type="email" autoComplete="email" onChange={(e) => set('email', e.target.value)} />
-            {err('email')}
-          </div>
-
-          <div className={styles.field}>
             <label htmlFor="res-phone">Phone</label>
             <input {...field('phone')} type="tel" autoComplete="tel" onChange={(e) => set('phone', e.target.value)} />
             {err('phone')}
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="res-email">Email (optional)</label>
+            <input {...field('email')} type="email" autoComplete="email" onChange={(e) => set('email', e.target.value)} />
+            {err('email')}
           </div>
 
           <div className={styles.field}>
@@ -159,10 +196,14 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
               type="number"
               inputMode="numeric"
               min={1}
-              max={20}
+              max={MAX_GUESTS}
               onChange={(e) => set('guests', e.target.value)}
             />
-            {err('guests') || <span className={styles.hint}>For groups over 20, please email us.</span>}
+            {err('guests') || (
+              <span className={styles.hint}>
+                For groups over {MAX_GUESTS}, please call us on <a href={telHref}>{restaurant.phone}</a>.
+              </span>
+            )}
           </div>
 
           <div className={styles.field}>
@@ -174,6 +215,7 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
                 </option>
               ))}
             </select>
+            {err('occasion')}
           </div>
 
           <div className={`${styles.field} ${styles.full}`}>
@@ -184,13 +226,20 @@ export function ReservationModal({ open, onClose }: { open: boolean; onClose: ()
               placeholder="Allergies, high chair, seating preference…"
               onChange={(e) => set('notes', e.target.value)}
             />
+            {err('notes')}
           </div>
 
+          {formError && (
+            <p className={`${styles.error} ${styles.full}`} role="alert">
+              {formError} You can also call us on <a href={telHref}>{restaurant.phone}</a>.
+            </p>
+          )}
+
           <div className={styles.actions}>
-            <Button type="submit" size="lg" solid lang={lang}>
+            <Button type="submit" size="lg" solid lang={lang} disabled={busy}>
               {labels.requestReservation[lang]}
             </Button>
-            <span className={styles.note}>Your reservation is confirmed once we reply.</span>
+            <span className={styles.note}>Your table is confirmed once we call or text you.</span>
           </div>
         </form>
       )}

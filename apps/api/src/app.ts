@@ -3,6 +3,7 @@ import { toNodeHandler } from 'better-auth/node';
 import type { Auth } from './auth/auth.ts';
 import { sameOriginWrites } from './auth/middleware.ts';
 import type { Db } from './db/client.ts';
+import { adminReservationsRouter, publicReservationsRouter } from './reservations/routes.ts';
 import { healthRouter } from './routes/health.ts';
 import { staffRouter } from './routes/staff.ts';
 
@@ -13,6 +14,8 @@ export interface AppDeps {
   db: Db;
   /** The public site URL (BETTER_AUTH_URL); writes from any other origin are rejected. */
   siteUrl: string;
+  /** Rate limits on public endpoints. On by default; tests turn them off. */
+  rateLimit?: boolean;
 }
 
 /** Builds the Express app without starting it (index.ts listens; tests use supertest). */
@@ -34,6 +37,8 @@ export function createApp(deps: AppDeps) {
   api.use(sameOriginWrites(deps.siteUrl));
   api.use('/health', healthRouter(deps.checkDb));
   api.use('/staff', staffRouter(deps.auth, deps.db));
+  api.use('/reservations', publicReservationsRouter(deps.db, { limit: deps.rateLimit ?? true }));
+  api.use('/admin/reservations', adminReservationsRouter(deps.auth, deps.db));
   api.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });

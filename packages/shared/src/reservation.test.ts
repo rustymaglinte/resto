@@ -1,5 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildMailto, EMPTY, restaurantNow, slotsFor, validate, type Form } from './reservation.ts';
+import {
+  canTransition,
+  CODE_ALPHABET,
+  EMPTY,
+  formatCode,
+  formatDateLong,
+  normalizeCode,
+  restaurantNow,
+  slotsFor,
+  STATUSES,
+  TRANSITIONS,
+  validate,
+  type Form,
+} from './reservation.ts';
 
 // Fixed clock: Friday 2026-12-11, 12:00 UTC = 20:00 in Manila (UTC+8).
 const FRIDAY_8PM_MANILA = new Date('2026-12-11T12:00:00Z');
@@ -55,9 +68,26 @@ describe('validate', () => {
     expect(validate(valid())).toEqual({});
   });
 
-  it('flags missing contact details', () => {
+  it('flags missing contact details (email is optional)', () => {
     const e = validate({ ...EMPTY, date: '2026-12-18', time: '19:00' });
-    expect(Object.keys(e).sort()).toEqual(['email', 'name', 'phone']);
+    expect(Object.keys(e).sort()).toEqual(['name', 'phone']);
+    expect(validate(valid({ email: '' }))).toEqual({});
+    expect(validate(valid({ email: 'not-an-email' })).email).toBeDefined();
+  });
+
+  it('rejects impossible dates and times that are not slots', () => {
+    expect(validate(valid({ date: '2026-02-30' })).date).toMatch(/valid date/);
+    expect(validate(valid({ date: 'tomorrow' })).date).toMatch(/valid date/);
+    expect(validate(valid({ time: '19:15' })).time).toMatch(/no longer available/);
+    expect(validate(valid({ time: '23:00' })).time).toBeDefined();
+  });
+
+  it('caps field lengths and only accepts listed occasions (the server relies on this)', () => {
+    expect(validate(valid({ name: 'x'.repeat(101) })).name).toBeDefined();
+    expect(validate(valid({ phone: '0917 123 4567'.padEnd(31, '0') })).phone).toBeDefined();
+    expect(validate(valid({ notes: 'x'.repeat(501) })).notes).toBeDefined();
+    expect(validate(valid({ occasion: 'Wedding <script>' })).occasion).toBeDefined();
+    expect(validate(valid({ occasion: 'Birthday' }))).toEqual({});
   });
 
   it('rejects past dates, closed days and dates beyond 90 days', () => {
@@ -77,18 +107,40 @@ describe('validate', () => {
   });
 });
 
-describe('buildMailto', () => {
-  it('addresses the restaurant and encodes subject and body', () => {
-    const href = buildMailto(valid({ notes: 'Window seat & a high chair?' }));
-    const [to, query] = href.split('?');
-    expect(to).toBe('mailto:hello@lutongbahay.com');
-    const params = new URLSearchParams(query);
-    expect(params.get('subject')).toBe('Table reservation: 4 guests, Friday, December 18, 2026 at 7 PM');
-    expect(params.get('body')).toContain('Notes:\nWindow seat & a high chair?');
+describe('formatDateLong', () => {
+  it('spells out the date', () => {
+    expect(formatDateLong('2026-12-18')).toBe('Friday, December 18, 2026');
+  });
+});
+
+describe('status transitions', () => {
+  it('only allows moving forward from pending and confirmed', () => {
+    expect(canTransition('pending', 'confirmed')).toBe(true);
+    expect(canTransition('pending', 'completed')).toBe(false);
+    expect(canTransition('confirmed', 'no_show')).toBe(true);
+    expect(canTransition('confirmed', 'pending')).toBe(false);
   });
 
-  it('normalises the guest count', () => {
-    const subject = new URLSearchParams(buildMailto(valid({ guests: '1e1' })).split('?')[1]).get('subject');
-    expect(subject).toMatch(/^Table reservation: 10 guests/);
+  it('treats declined, cancelled, completed and no-show as final', () => {
+    for (const s of ['declined', 'cancelled', 'completed', 'no_show'] as const) expect(TRANSITIONS[s]).toEqual([]);
+    for (const s of STATUSES) expect(TRANSITIONS[s]).not.toContain('pending');
+  });
+});
+
+describe('reference codes', () => {
+  it('accepts codes typed loosely and rejects anything else', () => {
+    expect(normalizeCode('k7q9-x3mp')).toBe('K7Q9X3MP');
+    expect(normalizeCode(' K7Q9 X3MP ')).toBe('K7Q9X3MP');
+    expect(normalizeCode('K7Q9X3M')).toBeNull(); // too short
+    expect(normalizeCode('K7Q9X3M0')).toBeNull(); // 0 is not in the alphabet
+    expect(normalizeCode("'; drop table--")).toBeNull();
+  });
+
+  it('formats for display', () => {
+    expect(formatCode('K7Q9X3MP')).toBe('K7Q9-X3MP');
+  });
+
+  it('uses no look-alike characters', () => {
+    for (const ch of 'IL01O') expect(CODE_ALPHABET).not.toContain(ch);
   });
 });

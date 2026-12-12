@@ -7,6 +7,7 @@ import type { Auth } from '../auth/auth.ts';
 import { findAccount, listAccounts, newAccountSchema, passwordSchema } from '../auth/accounts.ts';
 import { requireAuth, requireRole } from '../auth/middleware.ts';
 import type { Db } from '../db/client.ts';
+import { parseBody as parse } from '../validation.ts';
 
 /**
  * /api/staff: account management, for the owner only.
@@ -82,17 +83,4 @@ export function staffRouter(auth: Auth, db: Db): Router {
   });
 
   return router;
-}
-
-/** Validates a request body; on failure sends 400 with the first message per field and returns null. */
-function parse<T>(schema: z.ZodType<T>, body: unknown, res: Response): T | null {
-  const result = schema.safeParse(body ?? {});
-  if (result.success) return result.data;
-  const fields: Record<string, string> = {};
-  for (const issue of result.error.issues) {
-    const key = issue.path.join('.') || '_';
-    fields[key] ??= issue.message;
-  }
-  res.status(400).json({ error: 'Please check the highlighted fields.', fields });
-  return null;
 }

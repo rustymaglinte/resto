@@ -21,20 +21,25 @@ export const TEST_DATABASE_URL =
 export function offlineApp(checkDb: () => Promise<void> = async () => {}) {
   const { db } = createDb('postgres://offline:offline@127.0.0.1:1/none');
   const auth = createAuth({ db, env: TEST_ENV, rateLimit: false });
-  return createApp({ checkDb, auth, db, siteUrl: SITE_URL });
+  return createApp({ checkDb, auth, db, siteUrl: SITE_URL, rateLimit: false });
 }
 
 /** An app on the real test database. Call `close()` in afterAll. */
 export function dbApp({ rateLimit = false } = {}) {
   const { db, pool } = createDb(TEST_DATABASE_URL);
   const auth = createAuth({ db, env: TEST_ENV, rateLimit });
-  const app = createApp({ checkDb: () => pingDb(db), auth, db, siteUrl: SITE_URL });
+  const app = createApp({ checkDb: () => pingDb(db), auth, db, siteUrl: SITE_URL, rateLimit });
   return { app, db, auth, close: () => pool.end() };
 }
 
-/** Empties the auth tables between tests. */
+/** Empties the auth tables between tests (and anything that references accounts). */
 export async function resetAuthTables(db: Db) {
   await db.execute(sql`truncate table "user", "session", "account", "verification" cascade`);
+}
+
+/** Empties the reservation tables between tests. */
+export async function resetReservations(db: Db) {
+  await db.execute(sql`truncate table "reservation_event", "reservation"`);
 }
 
 /** A supertest agent that keeps cookies, signed in as the given account. Fails the test if sign-in fails. */

@@ -56,6 +56,7 @@ Opening hours drive the footer, the Location section, search-engine data **and**
 | `/menu` | Category tiles |
 | `/menu/<category>` | That category's dishes, with tabs to switch category |
 | `/credits` | Photo credits for Creative Commons images |
+| `/reservation/<code>` | A guest's booking status, looked up by the reference code they get after booking |
 | `/admin` | Admin area (sign-in required, English only, hidden from search engines) |
 
 To add a dish: add an entry to its category file in `apps/web/src/data/dishes/`, and put its photo at `apps/web/src/assets/images/dishes/<id>.webp` (photos are matched by id automatically; dishes without a photo show a placeholder). Keep exactly one `signature: true` per category; `npm test` checks this (and that every dish has a photo).
@@ -64,7 +65,7 @@ To add a dish: add an entry to its category file in `apps/web/src/data/dishes/`,
 
 `npm test` runs fast unit tests (no browser needed):
 
-- `packages/shared/src/reservation.test.ts`: reservation rules (Manila time, slots, validation, the email it builds).
+- `packages/shared/src/reservation.test.ts`: reservation rules (Manila time, slots, validation, status changes, reference codes).
 - `packages/shared/src/restaurant.test.ts`: catches typos in the opening hours.
 - `apps/web/src/data/data.test.ts`: content checks that catch silent mistakes, such as a category with zero or two signature dishes, a dish missing its photo or a translation, or a photo credit with a disallowed license.
 
@@ -76,6 +77,9 @@ To add a dish: add an entry to its category file in `apps/web/src/data/dishes/`,
 | --- | --- |
 | `GET /api/health` | `200 {"status":"ok","db":"ok"}`, or `503` when the database is unreachable |
 | `/api/auth/*` | Better Auth: sign in/out, session, change own password. Sign-up and its built-in admin endpoints are disabled |
+| `POST /api/reservations` | Public: book a table. Checked with the same rules as the form; saved as *pending*; returns the reference code. Rate-limited (10 per 10 min per IP) |
+| `GET /api/reservations/:code` | Public: status page data (first name, date, time, guests, status; no contact details) |
+| `/api/admin/reservations` | Owner and staff: pending list, bookings by date, status changes, internal notes, history (see `apps/api/src/reservations/routes.ts`) |
 | `/api/staff` | Owner only: list accounts, add staff, disable/enable, reset passwords (see `apps/api/src/routes/staff.ts`) |
 
 Environment variables (an optional `apps/api/.env` is read in development):
@@ -89,6 +93,21 @@ Environment variables (an optional `apps/api/.env` is read in development):
 | `BETTER_AUTH_SECRET` | a fixed dev value | **required** in production: 32+ random characters (`openssl rand -base64 32`). Changing it signs everyone out |
 
 The database schema is in `apps/api/src/db/schema.ts`; migrations are generated into `apps/api/drizzle/` and committed. Never edit a migration that has already been applied anywhere; generate a new one.
+
+## Reservations
+
+Every booking starts as **pending**. In *Admin → Reservations* (owner and staff), the *Pending* tab lists upcoming bookings waiting for a decision, and *By day* shows one date with guests per time slot. From there:
+
+```
+pending ──► confirmed ──► completed
+   │            ├──────► no-show
+   ├──► declined └──────► cancelled
+   └──► cancelled
+```
+
+Declined, cancelled, completed and no-show are final. Every change is recorded with who made it (see *Show history*), and two admins acting on the same booking at once can't both succeed. Internal notes are never shown to guests. The rules live in `packages/shared/src/reservation.ts`, used by both the form and the API. Bookings are never deleted.
+
+The site sends no emails: the team contacts guests by phone, and email on the form is optional.
 
 ## Admin accounts
 
@@ -107,7 +126,7 @@ If the owner forgets their password, reset it on the server with `npm run owner:
 
 ## How it works
 
-- **Dine with us / Reserve a table**: opens a reservation form that checks the input (no past dates, no closed days, times only within opening hours and before last seating). On submit it opens the guest's email app with a pre-filled email to `hello@lutongbahay.com`.
+- **Dine with us / Reserve a table**: opens a reservation form that checks the input (no past dates, no closed days, times only within opening hours and before last seating). On submit the booking is saved as *pending* and the guest gets a reference code and a status page. Staff confirm it in the admin area (usually after calling the guest), and the status page updates.
 - **Contact Us**: opens a plain email to `hello@lutongbahay.com`.
 - **More About Us**: opens a pop-up with the full story.
 - **More on this Dish**: opens a pop-up with the longer description and ingredients.
@@ -136,6 +155,7 @@ apps/api/                    the Express API (runs TypeScript directly on Node)
   src/app.ts                 builds the app (routes, error handling); src/index.ts starts it
   src/auth/                  Better Auth setup, roles, sign-in guards, account helpers
   src/cli/owner.ts           owner:create / owner:reset-password commands
+  src/reservations/          booking, status changes and their routes
   src/routes/                API routes (health, staff)
   src/db/                    schema, connection, migration runner
   drizzle/                   generated SQL migrations (commit these)
