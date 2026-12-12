@@ -5,9 +5,11 @@ import {
   addDays,
   formatCode,
   formatDateLong,
+  isRealDate,
   restaurantNow,
   STATUS_LABELS,
   TRANSITIONS,
+  transitionProblem,
   type Status,
 } from '@lutong-bahay/shared/reservation';
 import { api, type ApiError } from '../lib/api';
@@ -32,7 +34,8 @@ export function ReservationsPage() {
   usePageTitle('Reservations');
   const [params, setParams] = useSearchParams();
   const today = restaurantNow().date;
-  const date = params.get('date');
+  const rawDate = params.get('date');
+  const date = rawDate && isRealDate(rawDate) ? rawDate : null;
   const view = date ? 'day' : 'pending';
   const { data, error, reload } = useReservations(date ? `?date=${date}` : '');
 
@@ -140,6 +143,9 @@ function ReservationCard({ r, showDate, onChanged }: { r: AdminReservation; show
     setNote(r.adminNote ?? '');
   }
 
+  // Only the changes allowed now (e.g. "No-show" appears once the booking time has come).
+  const actions = TRANSITIONS[r.status].filter((to) => !transitionProblem(r, to));
+
   const changeStatus = async (to: Status) => {
     const { confirm } = ACTIONS[to];
     if (confirm && !window.confirm(`${confirm}\n\n${r.name}, ${formatDateLong(r.date)} at ${formatTime(r.time)}`)) return;
@@ -232,9 +238,9 @@ function ReservationCard({ r, showDate, onChanged }: { r: AdminReservation; show
         </dd>
       </dl>
 
-      {TRANSITIONS[r.status].length > 0 && (
+      {actions.length > 0 && (
         <div className={styles.rowActions}>
-          {TRANSITIONS[r.status].map((to) => (
+          {actions.map((to) => (
             <button
               key={to}
               type="button"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { formatPeso, parsePeso, toPesoInput } from '@lutong-bahay/shared/money';
 import { categories } from '../data/categories';
 import { api, type ApiError } from '../lib/api';
@@ -6,6 +6,7 @@ import { usePageTitle } from '../ui/usePageTitle';
 import { cx } from '../ui/cx';
 import { roleOf, useSession } from './authClient';
 import type { AdminMenuItem } from './types';
+import { useApi } from './useApi';
 import styles from './admin.module.css';
 
 /** Admin → Menu: owner sets prices and what's on the menu; everyone can mark dishes sold out. */
@@ -13,24 +14,13 @@ export function MenuPage() {
   usePageTitle('Menu');
   const { data: session } = useSession();
   const isOwner = !!session && roleOf(session.user) === 'owner';
-  const [items, setItems] = useState<AdminMenuItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setItems((await api<{ items: AdminMenuItem[] }>('/admin/menu')).items);
-    } catch (err) {
-      setError((err as ApiError).message);
-    }
-  }, []);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
+  const menu = useApi<{ items: AdminMenuItem[] }>('/admin/menu');
+  const items = menu.data?.items ?? null;
+  const error = menu.error?.message ?? null;
 
   const update = async (id: string, changes: Partial<AdminMenuItem>) => {
     const { item } = await api<{ item: AdminMenuItem }>(`/admin/menu/${id}`, { method: 'PATCH', body: changes });
-    setItems((list) => list?.map((i) => (i.id === id ? item : i)) ?? null);
+    if (items) menu.mutate({ items: items.map((i) => (i.id === id ? item : i)) });
   };
 
   return (

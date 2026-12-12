@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { PASSWORD_MIN, type Role } from '@lutong-bahay/shared/roles';
 import { usePageTitle } from '../ui/usePageTitle';
 import { api, ApiError } from '../lib/api';
 import { Field } from './Field';
+import { useApi } from './useApi';
 import styles from './admin.module.css';
 
 interface Account {
@@ -20,23 +21,11 @@ const dateFmt = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' });
 /** Owner only: create staff accounts, disable/enable them, reset their passwords. */
 export function StaffPage() {
   usePageTitle('Staff');
-  const [accounts, setAccounts] = useState<Account[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const res = useApi<{ accounts: Account[] }>('/staff');
+  const accounts = res.data?.accounts ?? null;
+  const loadError = res.error?.message ?? null;
+  const load = res.reload;
   const [notice, setNotice] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setAccounts((await api<{ accounts: Account[] }>('/staff')).accounts);
-      setLoadError(null);
-    } catch (err) {
-      setLoadError((err as Error).message);
-    }
-  }, []);
-  useEffect(() => {
-    // Fetch on mount; setState happens after the await, not synchronously in the effect.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
 
   return (
     <section>

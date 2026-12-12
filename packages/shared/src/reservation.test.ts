@@ -8,8 +8,10 @@ import {
   normalizeCode,
   restaurantNow,
   slotsFor,
+  hasStarted,
   STATUSES,
   TRANSITIONS,
+  transitionProblem,
   validate,
   type Form,
 } from './reservation.ts';
@@ -124,6 +126,27 @@ describe('status transitions', () => {
   it('treats declined, cancelled, completed and no-show as final', () => {
     for (const s of ['declined', 'cancelled', 'completed', 'no_show'] as const) expect(TRANSITIONS[s]).toEqual([]);
     for (const s of STATUSES) expect(TRANSITIONS[s]).not.toContain('pending');
+  });
+});
+
+describe('completed / no-show only once the booking time has come', () => {
+  // The clock is fixed at Friday 2026-12-11, 20:00 Manila.
+  it('knows whether a booking has started', () => {
+    expect(hasStarted('2026-12-11', '19:30')).toBe(true);
+    expect(hasStarted('2026-12-11', '20:00')).toBe(true);
+    expect(hasStarted('2026-12-11', '21:00')).toBe(false);
+    expect(hasStarted('2026-12-10', '21:00')).toBe(true);
+    expect(hasStarted('2026-12-18', '11:00')).toBe(false);
+  });
+
+  it('refuses completed and no-show for a future booking, but allows cancelling it', () => {
+    const future = { status: 'confirmed' as const, date: '2026-12-18', time: '19:00' };
+    expect(transitionProblem(future, 'no_show')).toMatch(/hasn't started yet/);
+    expect(transitionProblem(future, 'completed')).toMatch(/hasn't started yet/);
+    expect(transitionProblem(future, 'cancelled')).toBeNull();
+    const tonight = { status: 'confirmed' as const, date: '2026-12-11', time: '19:00' };
+    expect(transitionProblem(tonight, 'no_show')).toBeNull();
+    expect(transitionProblem({ ...tonight, status: 'pending' }, 'completed')).toMatch(/can't be marked completed/);
   });
 });
 

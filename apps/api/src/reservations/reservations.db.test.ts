@@ -2,7 +2,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { addDays, restaurantNow, slotsFor, type Form } from '@lutong-bahay/shared/reservation';
+import { eq } from 'drizzle-orm';
 import { createOwner } from '../auth/accounts.ts';
+import { reservation } from '../db/schema.ts';
 import { dbApp, resetAuthTables, resetReservations, signedIn, SITE_URL } from '../test/helpers.ts';
 
 const { app, db, auth, close } = dbApp();
@@ -153,6 +155,12 @@ describe('admin reservations', () => {
     expect(confirm.body.reservation.status).toBe('confirmed');
     expect((await request(app).get(`/api/reservations/${code}`)).body.reservation.status).toBe('confirmed');
 
+    // Completing is only possible once the booking time has come: not yet…
+    const early = await owner.post(`/api/admin/reservations/${r.id}/status`).set('Origin', SITE_URL).send({ status: 'completed' });
+    expect(early.status).toBe(409);
+    expect(early.body.error).toMatch(/hasn't started yet/);
+    // …but after the booking date it is.
+    await db.update(reservation).set({ date: addDays(restaurantNow().date, -1) }).where(eq(reservation.id, r.id));
     await owner.post(`/api/admin/reservations/${r.id}/status`).set('Origin', SITE_URL).send({ status: 'completed' }).expect(200);
 
     const detail = await owner.get(`/api/admin/reservations/${r.id}`);

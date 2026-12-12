@@ -1,10 +1,10 @@
 // Runs against a real Postgres: `npm run db:up`, then `npm run test:db`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { and, eq } from 'drizzle-orm';
-import { restaurantNow } from '@lutong-bahay/shared/reservation';
+import { and, eq, sql } from 'drizzle-orm';
+import { addDays, restaurantNow } from '@lutong-bahay/shared/reservation';
 import { createOwner } from '../auth/accounts.ts';
-import { auditLog } from '../db/schema.ts';
+import { auditLog, posOrder } from '../db/schema.ts';
 import { seedMenu } from '../menu/menu.ts';
 import { dbApp, resetAuthTables, resetOrders, signedIn, SITE_URL } from '../test/helpers.ts';
 
@@ -214,7 +214,16 @@ describe('reports (owner only)', () => {
     expect((await staff.get(`/api/admin/reports/orders.csv?from=${today()}&to=${today()}`)).status).toBe(403);
   });
 
-  it('totals sales by day, payment method and dish, leaving out voided and open orders', async () => {
+  /** Moves an order's open/paid times back by `days`, as if it had been sold that many days ago. */
+  const backdate = (orderId: string, days: number) =>
+    db
+      .update(posOrder)
+      .set({ openedAt: sql`opened_at - make_interval(days => ${days})`, paidAt: sql`paid_at - make_interval(days => ${days})` })
+      .where(eq(posOrder.id, orderId));
+  const sales = (from: string, to = from) => owner.get(`/api/admin/reports/sales?from=${from}&to=${to}`);
+  const csvLines = (text: string) => text.replace(/^\uFEFF/, '').trim().split('\r\n');
+
+  it('totals sales, refunds and net by day, payment method and dish; open orders are not counted', async () => {
     await paidOrder([['adobo', 2]], [{ method: 'cash', amount: 69000, tendered: 100000 }]);
     await paidOrder(
       [
@@ -231,39 +240,83 @@ describe('reports (owner only)', () => {
     const open = await newOrder();
     await addItem(open.id, 'beef-bulalo');
 
-    const res = await owner.get(`/api/admin/reports/sales?from=${today()}&to=${today()}`);
+    const res = await sales(today());
     expect(res.status).toBe(200);
-    expect(res.body.totals).toEqual({ orders: 2, totalCentavos: 69000 + 77500 });
-    expect(res.body.voidedAfterPayment).toEqual({ orders: 1, totalCentavos: 145000 });
-    expect(res.body.byDay).toEqual([{ date: today(), orders: 2, totalCentavos: 146500 }]);
+    // Sold and refunded on the same day: it's a sale and a refund on that day, netting to zero.
+    expect(res.body.totals).toEqual({
+      orders: 3,
+      refundedOrders: 1,
+      salesCentavos: 69000 + 77500 + 145000,
+      refundCentavos: 145000,
+      netCentavos: 69000 + 77500,
+    });
+    expect(res.body.byDay).toEqual([{ date: today(), orders: 3, salesCentavos: 291500, refundCentavos: 145000, netCentavos: 146500 }]);
     const method = (m: string) => res.body.byMethod.find((r: { method: string }) => r.method === m);
-    expect(method('cash')).toEqual({ method: 'cash', payments: 1, amountCentavos: 69000 }); // amount, not tendered
-    expect(method('card').amountCentavos).toBe(27500); // the refunded card payment is excluded
-    expect(method('maya').amountCentavos).toBe(0);
-    expect(res.body.byItem[0]).toEqual({ menuItemId: 'adobo', name: 'Classic Adobo', quantity: 3, totalCentavos: 103500 });
+    expect(method('cash')).toEqual({ method: 'cash', payments: 1, salesCentavos: 69000, refundCentavos: 0, netCentavos: 69000 }); // amount, not tendered
+    expect(method('card')).toMatchObject({ salesCentavos: 172500, refundCentavos: 145000, netCentavos: 27500 });
+    expect(method('maya').netCentavos).toBe(0);
+    expect(res.body.byItem[0]).toEqual({ menuItemId: 'adobo', name: 'Classic Adobo', quantity: 3, netCentavos: 103500 });
+    expect(res.body.byItem.find((i: { menuItemId: string }) => i.menuItemId === 'seafood-special')).toBeUndefined(); // nets to zero
   });
 
-  it('exports orders and lines as CSV, safe to open in a spreadsheet', async () => {
+  it('puts a refund on the day of the void, leaving the day of the sale unchanged', async () => {
+    const earlier = addDays(today(), -14);
+    const order = await paidOrder([['seafood-special', 1]], [{ method: 'card', amount: 145000 }]);
+    await backdate(order.id, 14);
+    const before = (await sales(earlier)).body.totals;
+    await post(owner, `/api/admin/orders/${order.id}/void`, { reason: 'Refunded: wrong dish' }).expect(200);
+
+    expect((await sales(earlier)).body.totals).toEqual(before); // the closed day didn't change
+    expect(before).toMatchObject({ orders: 1, salesCentavos: 145000, refundCentavos: 0, netCentavos: 145000 });
+    expect((await sales(today())).body.totals).toEqual({ orders: 0, refundedOrders: 1, salesCentavos: 0, refundCentavos: 145000, netCentavos: -145000 });
+    const both = (await sales(earlier, today())).body;
+    expect(both.totals.netCentavos).toBe(0);
+    expect(both.byDay.map((d: { date: string; netCentavos: number }) => [d.date, d.netCentavos])).toEqual([
+      [earlier, 145000],
+      [today(), -145000],
+    ]);
+
+    const csv = csvLines((await owner.get(`/api/admin/reports/orders.csv?from=${today()}&to=${today()}`)).text);
+    expect(csv).toHaveLength(2);
+    expect(csv[1]).toMatch(/^refund,.*,1,void,dine_in,5,.*,-1450\.00,,-1450\.00,,,,,Maria Santos,Refunded: wrong dish$/);
+  });
+
+  it('exports CSVs whose columns add up to the report, safe to open in a spreadsheet', async () => {
     await paidOrder([['adobo', 1]], [{ method: 'cash', amount: 34500 }]);
     const order = await newOrder(staff, { type: 'dine_in', tableLabel: '=HYPERLINK("x")' });
     await addItem(order.id, 'turon', 1, staff, 'no sugar, please');
     await post(staff, `/api/admin/orders/${order.id}/pay`, { payments: [{ method: 'maya', amount: 12500, reference: 'MY-1' }] });
+    const refunded = await paidOrder([['halo-halo', 2]], [{ method: 'gcash', amount: 43000 }]);
+    await post(owner, `/api/admin/orders/${refunded.id}/void`, { reason: 'Refunded' }).expect(200);
 
     const res = await owner.get(`/api/admin/reports/orders.csv?from=${today()}&to=${today()}`);
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/text\/csv/);
     expect(res.headers['content-disposition']).toMatch(/attachment; filename="lutong-bahay-orders-/);
-    const lines = res.text.replace(/^\uFEFF/, '').trim().split('\r\n');
-    expect(lines[0]).toMatch(/^order_number,status,type,table,opened_at,paid_at,total,paid_cash,paid_card,paid_gcash,paid_maya/);
-    expect(lines).toHaveLength(3);
-    expect(lines[1]).toMatch(/^1,paid,dine_in,5,.*,345\.00,345\.00,/);
+    const lines = csvLines(res.text);
+    expect(lines[0]).toBe(
+      'event,event_at,order_number,order_status,type,table,opened_at,total,amount_cash,amount_card,amount_gcash,amount_maya,amount_bank_transfer,payment_references,by,void_reason',
+    );
+    expect(lines).toHaveLength(5); // 3 sales + 1 refund
+    expect(lines[1]).toMatch(/^sale,.*,1,paid,dine_in,5,.*,345\.00,345\.00,,,,,,Juan Dela Cruz,$/);
     expect(lines[2]).toContain(`"'=HYPERLINK(""x"")"`); // neutralised formula
     expect(lines[2]).toContain('MY-1');
+    expect(lines[4]).toMatch(/^refund,.*,-430\.00,,,-430\.00,/);
 
-    const items = await owner.get(`/api/admin/reports/items.csv?from=${today()}&to=${today()}`);
-    const itemLines = items.text.replace(/^\uFEFF/, '').trim().split('\r\n');
-    expect(itemLines).toHaveLength(3);
-    expect(itemLines[2]).toMatch(/^2,paid,.*,turon,Turon,1,125\.00,125\.00,"no sugar, please"$/);
+    // Column sums equal the report's net figures.
+    const report = (await sales(today())).body;
+    const header = lines[0].split(',');
+    const sum = (col: string) => lines.slice(1).reduce((n, l) => n + Number(l.split(',')[header.indexOf(col)] || 0), 0);
+    expect(Math.round(sum('total') * 100)).toBe(report.totals.netCentavos);
+    for (const m of ['cash', 'gcash', 'maya']) {
+      expect(Math.round(sum(`amount_${m}`) * 100), m).toBe(report.byMethod.find((r: { method: string }) => r.method === m).netCentavos);
+    }
+
+    const items = csvLines((await owner.get(`/api/admin/reports/items.csv?from=${today()}&to=${today()}`)).text);
+    expect(items[0]).toBe('event,event_at,order_number,dish_id,dish,quantity,unit_price,line_total,note');
+    expect(items).toHaveLength(5);
+    expect(items[2]).toMatch(/^sale,.*,2,turon,Turon,1,125\.00,125\.00,"no sugar, please"$/);
+    expect(items[4]).toMatch(/^refund,.*,halo-halo,Halo-Halo,-2,215\.00,-430\.00,$/);
   });
 
   it('adds up totals beyond ₱21.47M (the 32-bit limit) exactly', async () => {
@@ -271,12 +324,12 @@ describe('reports (owner only)', () => {
     for (let i = 0; i < 22; i++) {
       await paidOrder([['seafood-special', 1]], [{ method: 'card', amount: 100_000_000 }]);
     }
-    const res = await owner.get(`/api/admin/reports/sales?from=${today()}&to=${today()}`);
+    const res = await sales(today());
     expect(res.status).toBe(200);
-    expect(res.body.totals).toEqual({ orders: 22, totalCentavos: 2_200_000_000 });
-    expect(res.body.byMethod.find((m: { method: string }) => m.method === 'card').amountCentavos).toBe(2_200_000_000);
-    expect(res.body.byItem[0]).toMatchObject({ quantity: 22, totalCentavos: 2_200_000_000 });
-    expect(res.body.byDay[0].totalCentavos).toBe(2_200_000_000);
+    expect(res.body.totals).toMatchObject({ orders: 22, salesCentavos: 2_200_000_000, netCentavos: 2_200_000_000 });
+    expect(res.body.byMethod.find((m: { method: string }) => m.method === 'card').netCentavos).toBe(2_200_000_000);
+    expect(res.body.byItem[0]).toMatchObject({ quantity: 22, netCentavos: 2_200_000_000 });
+    expect(res.body.byDay[0].netCentavos).toBe(2_200_000_000);
   });
 
   it('validates the date range', async () => {

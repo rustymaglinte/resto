@@ -9,6 +9,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Fired when the API says the session is gone (expired, signed out elsewhere, account disabled). */
+export const UNAUTHORIZED_EVENT = 'lb:unauthorized';
+
 /** JSON fetch against /api with the login cookie. Throws ApiError on any non-2xx response. */
 export async function api<T = void>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   let res: Response;
@@ -24,6 +27,7 @@ export async function api<T = void>(path: string, init: { method?: string; body?
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Request failed (${res.status}).`, data.fields);
   return data as T;
 }

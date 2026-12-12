@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { formatPeso, parsePeso, toPesoInput } from '@lutong-bahay/shared/money';
 import {
@@ -18,34 +18,22 @@ import { usePageTitle } from '../ui/usePageTitle';
 import { cx } from '../ui/cx';
 import { roleOf, useSession } from './authClient';
 import { stampFmt, type AdminMenuItem, type OrderDetail } from './types';
+import { useApi } from './useApi';
 import styles from './admin.module.css';
 
 /** Admin → Orders → #123: the POS screen for one order. */
 export function OrderPage() {
   const { id = '' } = useParams();
-  const [order, setOrder] = useState<OrderDetail | null>(null);
-  const [menu, setMenu] = useState<AdminMenuItem[]>([]);
+  // Refreshed every 30 s so a change made on another device (e.g. paid at the counter) shows up.
+  const orderRes = useApi<{ order: OrderDetail }>(`/admin/orders/${id}`, { refreshMs: 30_000 });
+  const menuRes = useApi<{ items: AdminMenuItem[] }>('/admin/menu');
+  const order = orderRes.data?.order ?? null;
+  const menu = (menuRes.data?.items ?? []).filter((i) => i.active);
+  // Errors from the last action, kept separate so a refresh doesn't wipe them.
   const [error, setError] = useState<string | null>(null);
+  const loadError = orderRes.error?.message ?? menuRes.error?.message ?? null;
   const [busy, setBusy] = useState(false);
   usePageTitle(order ? `Order #${order.number}` : 'Order');
-
-  const load = useCallback(async () => {
-    try {
-      const [o, m] = await Promise.all([
-        api<{ order: OrderDetail }>(`/admin/orders/${id}`),
-        api<{ items: AdminMenuItem[] }>('/admin/menu'),
-      ]);
-      setOrder(o.order);
-      setMenu(m.items.filter((i) => i.active));
-      setError(null);
-    } catch (err) {
-      setError((err as ApiError).message);
-    }
-  }, [id]);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
 
   /** Runs a change; the API answers with the updated order. */
   const act = async (path: string, method: 'POST' | 'PATCH', body: unknown) => {
@@ -53,12 +41,12 @@ export function OrderPage() {
     setError(null);
     try {
       const res = await api<{ order: OrderDetail }>(`/admin/orders/${id}${path}`, { method, body });
-      setOrder(res.order);
+      orderRes.mutate(res);
       return true;
     } catch (err) {
       setError((err as ApiError).message);
       // Someone else may have changed the order (e.g. paid it on another device): show the latest.
-      if ((err as ApiError).status === 409) load();
+      if ((err as ApiError).status === 409) void orderRes.reload();
       return false;
     } finally {
       setBusy(false);
@@ -69,9 +57,9 @@ export function OrderPage() {
     return (
       <section>
         <Link to="/admin/orders">← Orders</Link>
-        {error ? (
+        {loadError ? (
           <p className={styles.formError} role="alert">
-            {error}
+            {loadError}
           </p>
         ) : (
           <p>Loading…</p>

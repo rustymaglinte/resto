@@ -1,88 +1,114 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { PAYMENT_METHODS } from '@lutong-bahay/shared/orders';
+import { inArray, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { PAYMENT_METHODS, type PaymentMethod } from '@lutong-bahay/shared/orders';
+import type { SalesFigures, SalesReport } from '@lutong-bahay/shared/reports';
 import type { Db } from '../db/client.ts';
 import { orderItem, payment, posOrder, user } from '../db/schema.ts';
-import { manilaDate } from '../orders/orders.ts';
 
+// ─── Money events ──────────────────────────────────────────────────────────────────────────
+//
+// Reports are built from money events, each on a Manila calendar day:
+//   sale    (+)  when an order is paid, on the day it was paid
+//   refund  (−)  when a paid order is voided, on the day it was voided
+// So a closed day never changes: a refund on Dec 15 of an order paid on Dec 1 leaves Dec 1 as it
+// was and shows up on Dec 15. Net = sales − refunds. Voiding an unpaid order involves no money and
+// isn't an event. Refunds are assumed to go back the way the order was paid.
+//
 // Sums are bigint: Postgres integers stop at ₱21,474,836.47, which a year of sales passes easily.
-// (Counts stay int.)
 
-/**
- * Sales are counted on the Manila date the order was paid. An order that was paid and later voided
- * is not a sale; it's reported separately under `voidedAfterPayment`.
- */
-const paidBetween = (from: string, to: string) =>
-  and(sql`${manilaDate(posOrder.paidAt)} >= ${from}`, sql`${manilaDate(posOrder.paidAt)} <= ${to}`);
+const manilaDay = (column: SQLWrapper) => sql`to_char(${column} at time zone 'Asia/Manila', 'YYYY-MM-DD')`;
 
-export async function salesReport(db: Db, from: string, to: string) {
-  const inRange = paidBetween(from, to);
+/** (order_id, day, sign, at) for every sale and refund in [from, to]. */
+const events = (from: string, to: string) => sql`(
+  select ${posOrder.id} as order_id, ${manilaDay(posOrder.paidAt)} as day, 1 as sign, ${posOrder.paidAt} as at
+    from ${posOrder}
+   where ${posOrder.paidAt} is not null
+     and ${manilaDay(posOrder.paidAt)} between ${from} and ${to}
+  union all
+  select ${posOrder.id}, ${manilaDay(posOrder.voidedAt)}, -1, ${posOrder.voidedAt}
+    from ${posOrder}
+   where ${posOrder.status} = 'void' and ${posOrder.paidAt} is not null
+     and ${manilaDay(posOrder.voidedAt)} between ${from} and ${to}
+) as ev`;
 
-  const [totals] = await db
-    .select({ orders: sql<number>`count(*)::int`, totalCentavos: sql<number>`coalesce(sum(${posOrder.totalCentavos}), 0)::bigint`.mapWith(Number) })
-    .from(posOrder)
-    .where(and(eq(posOrder.status, 'paid'), inRange));
+type Row = Record<string, unknown>;
+const rows = async (db: Db, query: SQL) => (await db.execute(query)).rows as Row[];
+const n = (v: unknown) => Number(v ?? 0);
 
-  const [voided] = await db
-    .select({ orders: sql<number>`count(*)::int`, totalCentavos: sql<number>`coalesce(sum(${posOrder.totalCentavos}), 0)::bigint`.mapWith(Number) })
-    .from(posOrder)
-    .where(and(eq(posOrder.status, 'void'), inRange));
+const figures = (r: Row): SalesFigures => ({
+  salesCentavos: n(r.sales),
+  refundCentavos: n(r.refunds),
+  netCentavos: n(r.sales) - n(r.refunds),
+});
 
-  const byDay = await db
-    .select({
-      date: manilaDate(posOrder.paidAt),
-      orders: sql<number>`count(*)::int`,
-      totalCentavos: sql<number>`sum(${posOrder.totalCentavos})::bigint`.mapWith(Number),
-    })
-    .from(posOrder)
-    .where(and(eq(posOrder.status, 'paid'), inRange))
-    .groupBy(manilaDate(posOrder.paidAt))
-    .orderBy(asc(manilaDate(posOrder.paidAt)));
+const SUMS = sql`
+  coalesce(sum(o.total_centavos) filter (where ev.sign = 1), 0)::bigint as sales,
+  coalesce(sum(o.total_centavos) filter (where ev.sign = -1), 0)::bigint as refunds`;
 
-  const methodRows = await db
-    .select({
-      method: payment.method,
-      payments: sql<number>`count(*)::int`,
-      amountCentavos: sql<number>`sum(${payment.amountCentavos})::bigint`.mapWith(Number),
-    })
-    .from(payment)
-    .innerJoin(posOrder, eq(posOrder.id, payment.orderId))
-    .where(and(eq(posOrder.status, 'paid'), inRange))
-    .groupBy(payment.method);
-  const byMethod = PAYMENT_METHODS.map((method) => {
-    const row = methodRows.find((r) => r.method === method);
-    return { method, payments: row?.payments ?? 0, amountCentavos: row?.amountCentavos ?? 0 };
-  });
+export async function salesReport(db: Db, from: string, to: string): Promise<SalesReport> {
+  const ev = events(from, to);
 
-  const byItem = await db
-    .select({
-      menuItemId: orderItem.menuItemId,
-      name: sql<string>`max(${orderItem.name})`,
-      quantity: sql<number>`sum(${orderItem.quantity})::bigint`.mapWith(Number),
-      totalCentavos: sql<number>`sum(${orderItem.quantity}::bigint * ${orderItem.unitPriceCentavos})::bigint`.mapWith(Number),
-    })
-    .from(orderItem)
-    .innerJoin(posOrder, eq(posOrder.id, orderItem.orderId))
-    .where(and(eq(posOrder.status, 'paid'), inRange))
-    .groupBy(orderItem.menuItemId)
-    .orderBy(sql`sum(${orderItem.quantity}::bigint * ${orderItem.unitPriceCentavos}) desc`);
+  const [t] = await rows(
+    db,
+    sql`select count(*) filter (where ev.sign = 1)::int as orders,
+               count(*) filter (where ev.sign = -1)::int as refunded_orders, ${SUMS}
+          from ${ev} join ${posOrder} o on o.id = ev.order_id`,
+  );
 
-  return { from, to, totals, voidedAfterPayment: voided, byDay, byMethod, byItem };
+  const days = await rows(
+    db,
+    sql`select ev.day, count(*) filter (where ev.sign = 1)::int as orders, ${SUMS}
+          from ${ev} join ${posOrder} o on o.id = ev.order_id
+         group by ev.day order by ev.day`,
+  );
+
+  const methods = await rows(
+    db,
+    sql`select p.method, count(*) filter (where ev.sign = 1)::int as payments,
+               coalesce(sum(p.amount_centavos) filter (where ev.sign = 1), 0)::bigint as sales,
+               coalesce(sum(p.amount_centavos) filter (where ev.sign = -1), 0)::bigint as refunds
+          from ${ev} join ${payment} p on p.order_id = ev.order_id
+         group by p.method`,
+  );
+
+  const items = await rows(
+    db,
+    sql`select i.menu_item_id, max(i.name) as name,
+               sum(i.quantity * ev.sign)::bigint as quantity,
+               sum(i.quantity::bigint * i.unit_price_centavos * ev.sign)::bigint as net
+          from ${ev} join ${orderItem} i on i.order_id = ev.order_id
+         group by i.menu_item_id
+        having sum(i.quantity * ev.sign) <> 0 or sum(i.quantity::bigint * i.unit_price_centavos * ev.sign) <> 0
+         order by net desc, name`,
+  );
+
+  return {
+    from,
+    to,
+    totals: { orders: n(t.orders), refundedOrders: n(t.refunded_orders), ...figures(t) },
+    byDay: days.map((d) => ({ date: String(d.day), orders: n(d.orders), ...figures(d) })),
+    byMethod: PAYMENT_METHODS.map((method) => {
+      const r = methods.find((m) => m.method === method) ?? {};
+      return { method, payments: n(r.payments), ...figures(r) };
+    }),
+    byItem: items.map((i) => ({ menuItemId: String(i.menu_item_id), name: String(i.name), quantity: n(i.quantity), netCentavos: n(i.net) })),
+  };
 }
 
 // ─── CSV export ────────────────────────────────────────────────────────────────────────────
 
 /**
  * One CSV cell. Quotes when needed, and neutralises values a spreadsheet would run as a formula
- * (cells starting with = + - @), since table labels and notes are typed by staff.
+ * (cells starting with = + - @), since table labels and notes are typed by staff. Plain numbers like
+ * "-1450.00" (refund amounts) can't be formulas and are left as numbers.
  */
 export function csvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
   let s = String(value);
-  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 export const csvRow = (cells: (string | number | null | undefined)[]) => cells.map(csvCell).join(',');
-const pesos = (centavos: number | null) => (centavos === null ? '' : (centavos / 100).toFixed(2));
+const pesos = (centavos: number) => (centavos / 100).toFixed(2);
 const manilaStamp = (d: Date | null) =>
   d
     ? new Intl.DateTimeFormat('sv-SE', {
@@ -94,97 +120,96 @@ const manilaStamp = (d: Date | null) =>
         minute: '2-digit',
       }).format(d)
     : '';
+const csv = (lines: string[]) => lines.join('\r\n') + '\r\n';
 
-/** Orders paid in the range (including those voided afterwards, marked as such), oldest first. */
-async function ordersForExport(db: Db, from: string, to: string) {
-  return db
-    .select()
-    .from(posOrder)
-    .where(and(inArray(posOrder.status, ['paid', 'void']), paidBetween(from, to)))
-    .orderBy(asc(posOrder.paidAt));
+/** Sale and refund events in the range with their orders, in time order. */
+async function eventOrders(db: Db, from: string, to: string) {
+  const evs = await rows(db, sql`select ev.order_id, ev.sign, ev.at from ${events(from, to)} order by ev.at, ev.sign desc`);
+  const ids = [...new Set(evs.map((e) => String(e.order_id)))];
+  const orders = ids.length ? await db.select().from(posOrder).where(inArray(posOrder.id, ids)) : [];
+  const byId = new Map(orders.map((o) => [o.id, o]));
+  return {
+    ids,
+    list: evs.map((e) => ({ order: byId.get(String(e.order_id))!, sign: n(e.sign) as 1 | -1, at: new Date(e.at as string) })),
+  };
 }
 
-/** One row per order, with the amount received per payment method. Amounts in pesos, times in Manila time. */
-export async function ordersCsv(db: Db, from: string, to: string): Promise<string> {
-  const orders = await ordersForExport(db, from, to);
-  const ids = orders.map((o) => o.id);
-  const pays = ids.length ? await db.select().from(payment).where(inArray(payment.orderId, ids)) : [];
-  const userIds = [...new Set(orders.flatMap((o) => [o.paidBy, o.voidedBy]).filter((x): x is string => !!x))];
-  const names = new Map(
-    (userIds.length ? await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, userIds)) : []).map(
-      (u) => [u.id, u.name],
-    ),
-  );
+async function namesFor(db: Db, ids: (string | null)[]) {
+  const unique = [...new Set(ids.filter((x): x is string => !!x))];
+  const found = unique.length ? await db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, unique)) : [];
+  return new Map(found.map((u) => [u.id, u.name]));
+}
 
+/**
+ * One row per sale or refund, with the amount per payment method; refund rows are negative.
+ * Summing a column gives the net figure in the sales report for the same range.
+ */
+export async function ordersCsv(db: Db, from: string, to: string): Promise<string> {
+  const { ids, list } = await eventOrders(db, from, to);
+  const pays = ids.length ? await db.select().from(payment).where(inArray(payment.orderId, ids)) : [];
+  const names = await namesFor(db, list.flatMap(({ order }) => [order.paidBy, order.voidedBy]));
   const header = [
+    'event',
+    'event_at',
     'order_number',
-    'status',
+    'order_status',
     'type',
     'table',
     'opened_at',
-    'paid_at',
     'total',
-    ...PAYMENT_METHODS.map((m) => `paid_${m}`),
+    ...PAYMENT_METHODS.map((m) => `amount_${m}`),
     'payment_references',
-    'paid_by',
-    'voided_at',
-    'voided_by',
+    'by',
     'void_reason',
   ];
   const lines = [csvRow(header)];
-  for (const o of orders) {
+  for (const { order: o, sign, at } of list) {
     const mine = pays.filter((p) => p.orderId === o.id);
+    const perMethod = (m: PaymentMethod) => mine.filter((p) => p.method === m).reduce((sum, p) => sum + p.amountCentavos, 0);
     lines.push(
       csvRow([
+        sign === 1 ? 'sale' : 'refund',
+        manilaStamp(at),
         o.number,
         o.status,
         o.type,
         o.tableLabel,
         manilaStamp(o.openedAt),
-        manilaStamp(o.paidAt),
-        pesos(o.totalCentavos),
-        ...PAYMENT_METHODS.map((m) => {
-          const sum = mine.filter((p) => p.method === m).reduce((n, p) => n + p.amountCentavos, 0);
-          return sum ? pesos(sum) : '';
-        }),
+        pesos(sign * o.totalCentavos),
+        ...PAYMENT_METHODS.map((m) => (perMethod(m) ? pesos(sign * perMethod(m)) : '')),
         mine
           .map((p) => p.reference)
           .filter(Boolean)
           .join('; '),
-        o.paidBy ? names.get(o.paidBy) : '',
-        manilaStamp(o.voidedAt),
-        o.voidedBy ? names.get(o.voidedBy) : '',
-        o.voidReason,
+        names.get((sign === 1 ? o.paidBy : o.voidedBy) ?? '') ?? '',
+        sign === -1 ? o.voidReason : '',
       ]),
     );
   }
-  return lines.join('\r\n') + '\r\n';
+  return csv(lines);
 }
 
-/** One row per order line, for the same orders as ordersCsv. */
+/** One row per order line for each sale or refund; refund rows have negative quantities and totals. */
 export async function itemsCsv(db: Db, from: string, to: string): Promise<string> {
-  const orders = await ordersForExport(db, from, to);
-  const byId = new Map(orders.map((o) => [o.id, o]));
-  const items = orders.length
-    ? await db.select().from(orderItem).where(inArray(orderItem.orderId, orders.map((o) => o.id))).orderBy(asc(orderItem.createdAt))
-    : [];
-  items.sort((a, b) => byId.get(a.orderId)!.number - byId.get(b.orderId)!.number);
-  const lines = [csvRow(['order_number', 'order_status', 'paid_at', 'dish_id', 'dish', 'quantity', 'unit_price', 'line_total', 'note'])];
-  for (const i of items) {
-    const o = byId.get(i.orderId)!;
-    lines.push(
-      csvRow([
-        o.number,
-        o.status,
-        manilaStamp(o.paidAt),
-        i.menuItemId,
-        i.name,
-        i.quantity,
-        pesos(i.unitPriceCentavos),
-        pesos(i.unitPriceCentavos * i.quantity),
-        i.note,
-      ]),
-    );
+  const { ids, list } = await eventOrders(db, from, to);
+  const items = ids.length ? await db.select().from(orderItem).where(inArray(orderItem.orderId, ids)) : [];
+  const lines = [csvRow(['event', 'event_at', 'order_number', 'dish_id', 'dish', 'quantity', 'unit_price', 'line_total', 'note'])];
+  for (const { order: o, sign, at } of list) {
+    for (const i of items.filter((x) => x.orderId === o.id).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())) {
+      lines.push(
+        csvRow([
+          sign === 1 ? 'sale' : 'refund',
+          manilaStamp(at),
+          o.number,
+          i.menuItemId,
+          i.name,
+          sign * i.quantity,
+          pesos(i.unitPriceCentavos),
+          pesos(sign * i.unitPriceCentavos * i.quantity),
+          i.note,
+        ]),
+      );
+    }
   }
-  return lines.join('\r\n') + '\r\n';
+  return csv(lines);
 }

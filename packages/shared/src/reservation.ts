@@ -43,7 +43,8 @@ export const addDays = (iso: string, days: number) => {
   return toISODate(d);
 };
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const isRealDate = (iso: string) => ISO_DATE.test(iso) && toISODate(parseDate(iso)) === iso;
+/** "2026-02-30" → false; only real calendar dates in YYYY-MM-DD form. */
+export const isRealDate = (iso: string) => ISO_DATE.test(iso) && toISODate(parseDate(iso)) === iso;
 
 /** "Friday, December 18, 2026" */
 export const formatDateLong = (iso: string) =>
@@ -141,6 +142,26 @@ export const TRANSITIONS: Record<Status, readonly Status[]> = {
   no_show: [],
 };
 export const canTransition = (from: Status, to: Status) => TRANSITIONS[from].includes(to);
+
+/** True once the booking's date and time (Manila) have arrived. */
+export function hasStarted(date: string, time: string, now = restaurantNow()): boolean {
+  return date < now.date || (date === now.date && toMinutes(time) <= now.minutes);
+}
+
+/** Statuses that describe what happened at the table, so they only make sense once the booking time has come. */
+const AFTER_START: readonly Status[] = ['completed', 'no_show'];
+
+/**
+ * Why a booking can't move to `to` right now, or null if it can. Completed and no-show are final, so
+ * they're refused before the booking time: one wrong tap on a future booking couldn't be undone.
+ */
+export function transitionProblem(r: { status: Status; date: string; time: string }, to: Status, now = restaurantNow()): string | null {
+  if (!canTransition(r.status, to)) return `A ${STATUS_LABELS[r.status].toLowerCase()} reservation can't be marked ${STATUS_LABELS[to].toLowerCase()}.`;
+  if (AFTER_START.includes(to) && !hasStarted(r.date, r.time, now)) {
+    return `This booking hasn't started yet; it can be marked ${STATUS_LABELS[to].toLowerCase()} from ${r.time} on ${r.date}.`;
+  }
+  return null;
+}
 
 // ─── Reference codes ───────────────────────────────────────────────────────────────────────
 

@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { and, asc, count, eq, gte, sql, sum } from 'drizzle-orm';
 import {
-  canTransition,
+  transitionProblem,
   CODE_ALPHABET,
   CODE_LENGTH,
   restaurantNow,
@@ -140,7 +140,7 @@ export async function counts(db: Db) {
 
 export type ChangeResult =
   | { ok: true; reservation: ReservationRow }
-  | { ok: false; reason: 'not_found' | 'not_allowed' | 'conflict'; current?: Status };
+  | { ok: false; reason: 'not_found' | 'not_allowed' | 'conflict'; current?: Status; message?: string };
 
 /**
  * Moves a booking to a new status and records who did it. Only allowed transitions succeed, and
@@ -154,7 +154,8 @@ export async function changeStatus(
     const [current] = await tx.select().from(reservation).where(eq(reservation.id, id)).for('update');
     if (!current) return { ok: false, reason: 'not_found' };
     if (expected && current.status !== expected) return { ok: false, reason: 'conflict', current: current.status };
-    if (!canTransition(current.status, to)) return { ok: false, reason: 'not_allowed', current: current.status };
+    const problem = transitionProblem({ ...current, time: hhmm(current.time) }, to);
+    if (problem) return { ok: false, reason: 'not_allowed', current: current.status, message: problem };
     const [updated] = await tx.update(reservation).set({ status: to }).where(eq(reservation.id, id)).returning();
     await tx.insert(reservationEvent).values({ reservationId: id, status: to, actorId, note: note || null });
     return { ok: true, reservation: updated };

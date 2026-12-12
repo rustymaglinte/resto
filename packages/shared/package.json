@@ -10,6 +10,7 @@
     "./roles": "./src/roles.ts",
     "./money": "./src/money.ts",
     "./menu": "./src/menu.ts",
-    "./orders": "./src/orders.ts"
+    "./orders": "./src/orders.ts",
+    "./reports": "./src/reports.ts"
   }
 }

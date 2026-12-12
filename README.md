@@ -112,7 +112,7 @@ pending ──► confirmed ──► completed
    └──► cancelled
 ```
 
-Declined, cancelled, completed and no-show are final. Every change is recorded with who made it (see *Show history*), and two admins acting on the same booking at once can't both succeed. Internal notes are never shown to guests. The rules live in `packages/shared/src/reservation.ts`, used by both the form and the API. Bookings are never deleted.
+Declined, cancelled, completed and no-show are final, so *completed* and *no-show* only become available once the booking's date and time have come. Every change is recorded with who made it (see *Show history*), and two admins acting on the same booking at once can't both succeed. Internal notes are never shown to guests. The rules live in `packages/shared/src/reservation.ts`, used by both the form and the API. Bookings are never deleted.
 
 The site sends no emails: the team contacts guests by phone, and email on the form is optional.
 
@@ -122,11 +122,17 @@ The site sends no emails: the team contacts guests by phone, and email on the fo
 
 **Orders** (*Admin → Orders*, owner and staff) work like a simple POS: open a dine-in (optional table) or takeout order, tap dishes to add them, adjust quantities, then take payment. Each line keeps the name and price it had when ordered, so later price changes never rewrite past orders. Payment methods: cash (with change), card, GCash, Maya, bank transfer; a bill can be split across several, and the payments must add up to the total exactly. Paid orders can't be edited.
 
-**Voids** need a reason. Staff can void an unpaid order; only the owner can void a paid one (e.g. a refund), which removes it from sales. Nothing is ever deleted.
+**Voids** need a reason. Staff can void an unpaid order; only the owner can void a paid one, which is a **refund**. Nothing is ever deleted.
 
 **Audit log**: price changes, every line added, changed or removed, payments and voids are recorded with who and when (shown under *History* on each order; stored in the `audit_log` table).
 
-**Reports** (*Admin → Reports*, owner only): sales for a date range, by payment method, by day and by dish, plus two CSV downloads for the accountant: one row per order (with the amount per payment method) and one row per order line. Days are Philippine time, counted by when the order was paid. Tax, official receipts and discounts are handled in a separate system.
+**Reports** (*Admin → Reports*, owner only) show sales, refunds and **net = sales − refunds** for a date range: in total, by day, by payment method and by dish. Days are Philippine time. A sale counts on the day the order was paid; a refund counts on the day it was voided, so **a day's figures never change once it's over** (refunding on Dec 15 an order paid on Dec 1 leaves Dec 1 as it was and shows −amount on Dec 15). Refunds are assumed to go back the way the order was paid.
+
+Two CSV downloads for the accountant, where summing any amount column gives the report's net figure:
+- **Sales & refunds**: one row per event (`sale` on the paid day, `refund` with negative amounts on the void day), with the amount per payment method.
+- **Dish lines**: one row per order line of each sale or refund (refund rows negative).
+
+Tax, official receipts and discounts are handled in a separate system.
 
 ## Admin accounts
 

@@ -1,57 +1,37 @@
-import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { formatPeso } from '@lutong-bahay/shared/money';
-import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '@lutong-bahay/shared/orders';
-import { addDays, formatDateLong, restaurantNow } from '@lutong-bahay/shared/reservation';
-import { api, type ApiError } from '../lib/api';
+import { PAYMENT_METHOD_LABELS } from '@lutong-bahay/shared/orders';
+import type { SalesReport } from '@lutong-bahay/shared/reports';
+import { addDays, formatDateLong, isRealDate, restaurantNow } from '@lutong-bahay/shared/reservation';
 import { usePageTitle } from '../ui/usePageTitle';
+import { useApi } from './useApi';
 import styles from './admin.module.css';
 
-interface SalesReport {
-  from: string;
-  to: string;
-  totals: { orders: number; totalCentavos: number };
-  voidedAfterPayment: { orders: number; totalCentavos: number };
-  byDay: { date: string; orders: number; totalCentavos: number }[];
-  byMethod: { method: PaymentMethod; payments: number; amountCentavos: number }[];
-  byItem: { menuItemId: string; name: string; quantity: number; totalCentavos: number }[];
-}
-
-/** Admin → Reports (owner only): sales for a date range, plus CSV exports for the accountant. */
+/** Admin → Reports (owner only): sales, refunds and net for a date range, plus CSV exports for the accountant. */
 export function ReportsPage() {
   usePageTitle('Reports');
   const today = restaurantNow().date;
   const [params, setParams] = useSearchParams();
-  const from = params.get('from') ?? today;
-  const to = params.get('to') ?? today;
-  const [report, setReport] = useState<SalesReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setReport(await api<SalesReport>(`/admin/reports/sales?from=${from}&to=${to}`));
-      setError(null);
-    } catch (err) {
-      const e = err as ApiError;
-      setError(Object.values(e.fields)[0] ?? e.message);
-      setReport(null);
-    }
-  }, [from, to]);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
+  const param = (key: string) => {
+    const v = params.get(key);
+    return v && isRealDate(v) ? v : today;
+  };
+  const from = param('from');
+  const to = param('to');
+  const query = `from=${from}&to=${to}`;
+  const { data: report, error, loading } = useApi<SalesReport>(`/admin/reports/sales?${query}`);
+  const errorMessage = error && (Object.values(error.fields)[0] ?? error.message);
 
   const setRange = (f: string, t: string) => setParams({ from: f, to: t });
   const monthStart = `${today.slice(0, 8)}01`;
-  const query = `from=${from}&to=${to}`;
+  const hasRefunds = !!report && report.totals.refundCentavos > 0;
 
   return (
     <section>
       <h1 className={styles.title}>Reports</h1>
       <p className={styles.lead}>
-        Sales are counted on the day an order was paid (Philippine time). Voided orders are not sales; paid orders voided later are shown
-        separately.
+        Sales count on the day an order was paid. A refund (a paid order voided later) counts on the day it was voided, so a day&apos;s
+        figures never change once it&apos;s over. Net = sales − refunds. Philippine time.
       </p>
 
       <div className={styles.card}>
@@ -79,43 +59,42 @@ export function ReportsPage() {
             </button>
           </div>
         </div>
-        <p className={styles.muted}>
-          {from === to ? formatDateLong(from) : `${formatDateLong(from)} – ${formatDateLong(to)}`}
-        </p>
+        <p className={styles.muted}>{from === to ? formatDateLong(from) : `${formatDateLong(from)} – ${formatDateLong(to)}`}</p>
         <div className={styles.rowActions}>
           <a className={styles.secondary} href={`/api/admin/reports/orders.csv?${query}`} download>
-            Download orders (CSV)
+            Download sales &amp; refunds (CSV)
           </a>
           <a className={styles.secondary} href={`/api/admin/reports/items.csv?${query}`} download>
-            Download order lines (CSV)
+            Download dish lines (CSV)
           </a>
         </div>
       </div>
 
-      {error && (
+      {errorMessage && (
         <p className={styles.formError} role="alert">
-          {error}
+          {errorMessage}
         </p>
       )}
-      {!report && !error && <p>Loading…</p>}
+      {loading && <p>Loading…</p>}
 
       {report && (
         <>
           <div className={styles.stats}>
             <div className={styles.stat}>
-              <strong>{formatPeso(report.totals.totalCentavos)}</strong>
+              <strong>{formatPeso(report.totals.netCentavos)}</strong>
+              <span>net sales</span>
+            </div>
+            <div className={styles.stat}>
+              <strong>{formatPeso(report.totals.salesCentavos)}</strong>
               <span>
                 sales from {report.totals.orders} paid {report.totals.orders === 1 ? 'order' : 'orders'}
+                {report.totals.orders > 0 && ` · avg ${formatPeso(Math.round(report.totals.salesCentavos / report.totals.orders))}`}
               </span>
             </div>
             <div className={styles.stat}>
-              <strong>{report.totals.orders ? formatPeso(Math.round(report.totals.totalCentavos / report.totals.orders)) : '–'}</strong>
-              <span>average per order</span>
-            </div>
-            <div className={styles.stat}>
-              <strong>{formatPeso(report.voidedAfterPayment.totalCentavos)}</strong>
+              <strong>{formatPeso(report.totals.refundCentavos)}</strong>
               <span>
-                voided after payment ({report.voidedAfterPayment.orders} {report.voidedAfterPayment.orders === 1 ? 'order' : 'orders'})
+                refunds ({report.totals.refundedOrders} {report.totals.refundedOrders === 1 ? 'order' : 'orders'})
               </span>
             </div>
           </div>
@@ -127,7 +106,9 @@ export function ReportsPage() {
                 <tr>
                   <th>Method</th>
                   <th>Payments</th>
-                  <th>Amount</th>
+                  <th>Sales</th>
+                  {hasRefunds && <th>Refunds</th>}
+                  <th>Net</th>
                 </tr>
               </thead>
               <tbody>
@@ -135,7 +116,9 @@ export function ReportsPage() {
                   <tr key={m.method}>
                     <td>{PAYMENT_METHOD_LABELS[m.method]}</td>
                     <td>{m.payments}</td>
-                    <td>{formatPeso(m.amountCentavos)}</td>
+                    <td>{formatPeso(m.salesCentavos)}</td>
+                    {hasRefunds && <td>{m.refundCentavos ? `−${formatPeso(m.refundCentavos)}` : '–'}</td>}
+                    <td>{formatPeso(m.netCentavos)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -151,6 +134,8 @@ export function ReportsPage() {
                     <th>Day</th>
                     <th>Orders</th>
                     <th>Sales</th>
+                    {hasRefunds && <th>Refunds</th>}
+                    <th>Net</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -158,7 +143,9 @@ export function ReportsPage() {
                     <tr key={d.date}>
                       <td>{formatDateLong(d.date)}</td>
                       <td>{d.orders}</td>
-                      <td>{formatPeso(d.totalCentavos)}</td>
+                      <td>{formatPeso(d.salesCentavos)}</td>
+                      {hasRefunds && <td>{d.refundCentavos ? `−${formatPeso(d.refundCentavos)}` : '–'}</td>}
+                      <td>{formatPeso(d.netCentavos)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -167,7 +154,7 @@ export function ReportsPage() {
           )}
 
           <div className={styles.card}>
-            <h2>By dish</h2>
+            <h2>By dish {hasRefunds && <span className={styles.muted}>(refunds subtracted)</span>}</h2>
             {report.byItem.length === 0 ? (
               <p className={styles.muted}>No sales in this period.</p>
             ) : (
@@ -176,7 +163,7 @@ export function ReportsPage() {
                   <tr>
                     <th>Dish</th>
                     <th>Sold</th>
-                    <th>Sales</th>
+                    <th>Net</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -184,7 +171,7 @@ export function ReportsPage() {
                     <tr key={i.menuItemId}>
                       <td>{i.name}</td>
                       <td>{i.quantity}</td>
-                      <td>{formatPeso(i.totalCentavos)}</td>
+                      <td>{formatPeso(i.netCentavos)}</td>
                     </tr>
                   ))}
                 </tbody>

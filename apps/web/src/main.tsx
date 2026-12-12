@@ -12,6 +12,7 @@ import { CategoryPage } from './pages/CategoryPage';
 import { CreditsPage } from './pages/CreditsPage';
 import { ReservationPage } from './pages/ReservationPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { RouteErrorPage } from './pages/RouteErrorPage';
 import { hoursProblems } from '@lutong-bahay/shared/restaurant';
 
 if (import.meta.env.DEV) {
@@ -21,6 +22,7 @@ if (import.meta.env.DEV) {
 const router = createBrowserRouter([
   {
     element: <Layout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/menu', element: <MenuPage /> },
@@ -33,6 +35,7 @@ const router = createBrowserRouter([
   // Admin area: its own layout (no public navbar/footer), downloaded only when visited.
   {
     path: '/admin/*',
+    errorElement: <RouteErrorPage />,
     lazy: async () => ({ Component: (await import('./admin/AdminApp')).AdminApp }),
   },
 ]);

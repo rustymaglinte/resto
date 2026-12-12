@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { formatPeso } from '@lutong-bahay/shared/money';
 import { ORDER_STATUS_LABELS, ORDER_TYPE_LABELS, TABLE_LABEL_MAX, type OrderType } from '@lutong-bahay/shared/orders';
-import { addDays, formatDateLong, restaurantNow } from '@lutong-bahay/shared/reservation';
+import { addDays, formatDateLong, isRealDate, restaurantNow } from '@lutong-bahay/shared/reservation';
 import { api, type ApiError } from '../lib/api';
 import { usePageTitle } from '../ui/usePageTitle';
 import { cx } from '../ui/cx';
 import { timeFmt, type OrderDetail, type OrderSummary } from './types';
+import { useApi } from './useApi';
 import styles from './admin.module.css';
 
 const REFRESH_MS = 30_000;
@@ -16,24 +17,11 @@ export function OrdersPage() {
   usePageTitle('Orders');
   const [params, setParams] = useSearchParams();
   const today = restaurantNow().date;
-  const date = params.get('date');
-  const [orders, setOrders] = useState<OrderSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setOrders((await api<{ orders: OrderSummary[] }>(`/admin/orders${date ? `?date=${date}` : ''}`)).orders);
-      setError(null);
-    } catch (err) {
-      setError((err as ApiError).message);
-    }
-  }, [date]);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-    const timer = setInterval(load, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [load]);
+  const rawDate = params.get('date');
+  const date = rawDate && isRealDate(rawDate) ? rawDate : null;
+  const res = useApi<{ orders: OrderSummary[] }>(`/admin/orders${date ? `?date=${date}` : ''}`, { refreshMs: REFRESH_MS });
+  const orders = res.data?.orders ?? null;
+  const error = res.error?.message ?? null;
 
   const paidTotal = orders?.filter((o) => o.status === 'paid').reduce((n, o) => n + o.totalCentavos, 0) ?? 0;
 

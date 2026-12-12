@@ -1,77 +1,62 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { formatPeso } from '@lutong-bahay/shared/money';
-import { formatDateLong } from '@lutong-bahay/shared/reservation';
-import { api } from '../lib/api';
+import type { SalesReport } from '@lutong-bahay/shared/reports';
+import { formatDateLong, restaurantNow } from '@lutong-bahay/shared/reservation';
 import { usePageTitle } from '../ui/usePageTitle';
 import { roleOf, useSession } from './authClient';
+import { useApi } from './useApi';
 import { useReservations } from './useReservations';
 import type { OrderSummary } from './types';
 import styles from './admin.module.css';
+
+const REFRESH_MS = 60_000;
 
 export function DashboardPage() {
   usePageTitle('Admin');
   const { data: session } = useSession();
   const isOwner = !!session && roleOf(session.user) === 'owner';
-  const { data, error } = useReservations('');
-  const counts = data?.counts;
-  const [openOrders, setOpenOrders] = useState<number | null>(null);
-  const [salesToday, setSalesToday] = useState<number | null>(null);
+  const today = restaurantNow().date;
+  const reservations = useReservations('');
+  const counts = reservations.data?.counts;
+  const open = useApi<{ orders: OrderSummary[] }>('/admin/orders', { refreshMs: REFRESH_MS });
+  const sales = useApi<SalesReport>(isOwner ? `/admin/reports/sales?from=${today}&to=${today}` : null, { refreshMs: REFRESH_MS });
 
-  useEffect(() => {
-    let cancelled = false;
-    api<{ orders: OrderSummary[] }>('/admin/orders')
-      .then((r) => !cancelled && setOpenOrders(r.orders.length))
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const today = counts?.today.date;
-  useEffect(() => {
-    if (!isOwner || !today) return;
-    let cancelled = false;
-    api<{ totals: { totalCentavos: number } }>(`/admin/reports/sales?from=${today}&to=${today}`)
-      .then((r) => !cancelled && setSalesToday(r.totals.totalCentavos))
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [isOwner, today]);
+  /** The number, "…" while loading, or "–" if it couldn't be loaded. */
+  const show = (value: string | number | undefined, failed: boolean) => (value !== undefined ? value : failed ? '–' : '…');
+  const errors = [reservations.error, open.error?.message, sales.error?.message].filter(Boolean);
 
   return (
     <section>
       <h1 className={styles.title}>Magandang araw, {session?.user.name.split(' ')[0]}!</h1>
-      {error && (
+      {errors.length > 0 && (
         <p className={styles.formError} role="alert">
-          {error}
+          Some numbers couldn&apos;t be loaded: {errors[0]}
         </p>
       )}
       <div className={styles.stats}>
         <Link to="/admin/reservations" className={styles.stat}>
-          <strong>{counts ? counts.pending : '…'}</strong>
+          <strong>{show(counts?.pending, !!reservations.error)}</strong>
           <span>{counts?.pending === 1 ? 'reservation' : 'reservations'} waiting for confirmation</span>
         </Link>
-        <Link to={counts ? `/admin/reservations?date=${counts.today.date}` : '/admin/reservations'} className={styles.stat}>
-          <strong>{counts ? counts.today.guests : '…'}</strong>
+        <Link to={`/admin/reservations?date=${today}`} className={styles.stat}>
+          <strong>{show(counts?.today.guests, !!reservations.error)}</strong>
           <span>
             guests expected today
             {counts ? ` (${counts.today.bookings} ${counts.today.bookings === 1 ? 'booking' : 'bookings'})` : ''}
           </span>
         </Link>
         <Link to="/admin/orders" className={styles.stat}>
-          <strong>{openOrders ?? '…'}</strong>
-          <span>open {openOrders === 1 ? 'order' : 'orders'}</span>
+          <strong>{show(open.data?.orders.length, !!open.error)}</strong>
+          <span>open {open.data?.orders.length === 1 ? 'order' : 'orders'}</span>
         </Link>
         {isOwner && (
           <Link to="/admin/reports" className={styles.stat}>
-            <strong>{salesToday === null ? '…' : formatPeso(salesToday)}</strong>
-            <span>sales today</span>
+            <strong>{show(sales.data ? formatPeso(sales.data.totals.netCentavos) : undefined, !!sales.error)}</strong>
+            <span>net sales today</span>
           </Link>
         )}
       </div>
-      {counts && <p className={styles.muted}>Today is {formatDateLong(counts.today.date)}.</p>}
+      <p className={styles.muted}>Today is {formatDateLong(today)}.</p>
     </section>
   );
 }

@@ -1,14 +1,23 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { restaurant } from '@lutong-bahay/shared/restaurant';
+import { UNAUTHORIZED_EVENT } from '../lib/api';
 import { authClient, roleOf, useSession } from './authClient';
 import styles from './admin.module.css';
 
 /** Shell for signed-in admin pages. Sends visitors without a session to the login page. */
 export function AdminLayout() {
-  const { data, isPending } = useSession();
+  const { data, isPending, refetch } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
+
+  // A request was refused as signed out: re-check the session. If it's really gone (expired, password
+  // reset, account disabled), the redirect below sends the user to sign in, then back to this page.
+  useEffect(() => {
+    const recheck = () => void refetch();
+    window.addEventListener(UNAUTHORIZED_EVENT, recheck);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, recheck);
+  }, [refetch]);
 
   if (isPending) return <p className={styles.loading}>Loading…</p>;
   if (!data) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;

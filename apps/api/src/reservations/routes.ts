@@ -133,7 +133,7 @@ export function adminReservationsRouter(auth: Auth, db: Db): Router {
     } else if (result.reason === 'conflict') {
       res.status(409).json({ error: 'Someone else just updated this reservation. The list has been refreshed.', current: result.current });
     } else {
-      res.status(409).json({ error: `A ${result.current} reservation can't be marked ${body.status}.`, current: result.current });
+      res.status(409).json({ error: result.message, current: result.current });
     }
   });
 
